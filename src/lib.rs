@@ -220,6 +220,7 @@ pub mod text_cleaner;
 pub mod thermal_palette;
 pub mod thermal_pid;
 pub mod touch_control;
+pub mod ui_tw_grid_core;
 pub mod vision_camera_calibration_pnp;
 pub mod vision_feature;
 pub mod vision_morphology_fast;

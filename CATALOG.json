@@ -3,7 +3,7 @@
   "repository": "https://github.com/mangala1728/rust-bricks",
   "standard": "09-contract-boundary",
   "zero_dependencies": true,
-  "total_functions": 1077,
+  "total_functions": 1085,
   "modules": [
     {
       "module": "agent_quota_fallback",
@@ -6600,6 +6600,53 @@
           "name": "gesture_tap_state_machine",
           "signature": "pub fn gesture_tap_state_machine(",
           "outputs": 4
+        }
+      ]
+    },
+    {
+      "module": "ui_tw_grid_core",
+      "file": "src/ui_tw_grid_core.rs",
+      "functions_count": 8,
+      "functions": [
+        {
+          "name": "initial_grid_state",
+          "signature": "pub fn initial_grid_state() -> GridState",
+          "outputs": 1
+        },
+        {
+          "name": "sync_col_offset",
+          "signature": "pub fn sync_col_offset(st: GridState, total: i32) -> GridState",
+          "outputs": 3
+        },
+        {
+          "name": "handle_right",
+          "signature": "pub fn handle_right(st: GridState, total: i32) -> GridStepResult",
+          "outputs": 4
+        },
+        {
+          "name": "handle_left",
+          "signature": "pub fn handle_left(st: GridState, total: i32) -> GridStepResult",
+          "outputs": 4
+        },
+        {
+          "name": "handle_down",
+          "signature": "pub fn handle_down(st: GridState, total: i32) -> GridStepResult",
+          "outputs": 3
+        },
+        {
+          "name": "handle_up",
+          "signature": "pub fn handle_up(st: GridState, total: i32) -> GridStepResult",
+          "outputs": 2
+        },
+        {
+          "name": "handle_digit",
+          "signature": "pub fn handle_digit(",
+          "outputs": 4
+        },
+        {
+          "name": "handle_confirm",
+          "signature": "pub fn handle_confirm(st: GridState, total: i32) -> GridStepResult",
+          "outputs": 3
         }
       ]
     },

@@ -6,7 +6,7 @@ catalog_version: "1.0.0"
 repository: "https://github.com/mangala1728/rust-bricks"
 standard: "09-contract-boundary"
 zero_dependencies: true
-total_functions: 1077
+total_functions: 1085
 modules:
   - module: "agent_quota_fallback"
     file: "src/agent_quota_fallback.rs"
@@ -6413,6 +6413,54 @@ modules:
           elapsed_ms: "[0..3600000]"
           max_tap_ms: "[10..5000]"
           double_tap_window_ms: "[50..5000]"
+  - module: "ui_tw_grid_core"
+    file: "src/ui_tw_grid_core.rs"
+    functions_count: 8
+    architecture_map:
+      - "Role: core/ui_tw_grid_core — 純 09 合約 2D 候選字網格狀態機（9 列 × 最多 5 欄展開/收合與 FFI 傳值介面，無外部依賴）。"
+      - "Inputs: GridState、候選數 total [0..180]、按鍵事件（Up/Down/Left/Right/Digit 1..9/Confirm）。"
+      - "Outputs: 新 GridState 與 GridAction（PassThrough | RedrawOnly | SelectAndCommit(index)）。"
+      - "Invariants: 零全域可變狀態、零遞迴、零 unsafe 或 unwrap、數值參數全具 @domain 邊界守衛、expanded==true 僅於 total > 9 成立。"
+    functions:
+      - name: "initial_grid_state"
+        signature: "pub fn initial_grid_state() -> GridState"
+        outputs: 1
+      - name: "sync_col_offset"
+        signature: "pub fn sync_col_offset(st: GridState, total: i32) -> GridState"
+        outputs: 3
+        domains:
+          total: "[0..180]"
+      - name: "handle_right"
+        signature: "pub fn handle_right(st: GridState, total: i32) -> GridStepResult"
+        outputs: 4
+        domains:
+          total: "[0..180]"
+      - name: "handle_left"
+        signature: "pub fn handle_left(st: GridState, total: i32) -> GridStepResult"
+        outputs: 4
+        domains:
+          total: "[0..180]"
+      - name: "handle_down"
+        signature: "pub fn handle_down(st: GridState, total: i32) -> GridStepResult"
+        outputs: 3
+        domains:
+          total: "[0..180]"
+      - name: "handle_up"
+        signature: "pub fn handle_up(st: GridState, total: i32) -> GridStepResult"
+        outputs: 2
+        domains:
+          total: "[0..180]"
+      - name: "handle_digit"
+        signature: "pub fn handle_digit("
+        outputs: 4
+        domains:
+          total: "[0..180]"
+          digit_1_to_9: "[1..9]"
+      - name: "handle_confirm"
+        signature: "pub fn handle_confirm(st: GridState, total: i32) -> GridStepResult"
+        outputs: 3
+        domains:
+          total: "[0..180]"
   - module: "vision_camera_calibration_pnp"
     file: "src/vision_camera_calibration_pnp.rs"
     functions_count: 10
