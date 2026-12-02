@@ -6,7 +6,7 @@ catalog_version: "1.0.0"
 repository: "https://github.com/mangala1728/rust-bricks"
 standard: "09-contract-boundary"
 zero_dependencies: true
-total_functions: 1091
+total_functions: 1097
 modules:
   - module: "agent_quota_fallback"
     file: "src/agent_quota_fallback.rs"
@@ -1801,6 +1801,32 @@ modules:
       - name: "curve_silu_activation"
         signature: "pub fn curve_silu_activation(x: f32) -> f32"
         outputs: 1
+  - module: "decision_daemon_policy"
+    file: "src/decision_daemon_policy.rs"
+    functions_count: 6
+    architecture_map:
+    functions:
+      - name: "daemon_profile_id"
+        signature: "pub fn daemon_profile_id(&self) -> &'static str"
+        outputs: 3
+      - name: "resolve_decision_profile"
+        signature: "pub fn resolve_decision_profile(name: &str) -> Option<DecisionProfile>"
+        outputs: 4
+      - name: "decision_profile_model_path"
+        signature: "pub fn decision_profile_model_path(profile: DecisionProfile) -> &'static str"
+        outputs: 3
+      - name: "build_llama_server_argv"
+        signature: "pub fn build_llama_server_argv(profile: DecisionProfile, ctx_size: u32, port: u16) -> Vec<String>"
+        outputs: 2
+        domains:
+          ctx_size: "[512..32768]"
+          port: "[1024..65535]"
+      - name: "parse_rocm_gtt_used_gib"
+        signature: "pub fn parse_rocm_gtt_used_gib(rocm_stdout: &str) -> Option<f64>"
+        outputs: 2
+      - name: "validate_daemon_action"
+        signature: "pub fn validate_daemon_action(action: &str) -> &'static str"
+        outputs: 7
   - module: "decision_local_edge"
     file: "src/decision_local_edge.rs"
     functions_count: 11

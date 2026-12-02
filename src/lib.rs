@@ -61,6 +61,7 @@ pub mod crypto_kdf;
 pub mod crypto_modern_wire;
 pub mod crypto_vault;
 pub mod curve_fit_trend;
+pub mod decision_daemon_policy;
 pub mod decision_local_edge;
 pub mod decision_mcts;
 pub mod decision_minimax_alphabeta;
