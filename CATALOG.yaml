@@ -6,7 +6,7 @@ catalog_version: "1.0.0"
 repository: "https://github.com/mangala1728/rust-bricks"
 standard: "09-contract-boundary"
 zero_dependencies: true
-total_functions: 1085
+total_functions: 1091
 modules:
   - module: "agent_quota_fallback"
     file: "src/agent_quota_fallback.rs"
@@ -1938,6 +1938,37 @@ modules:
         domains:
           alpha: "[0.0, 1.0]"
           gamma: "[0.0, 1.0]"
+  - module: "decision_modal_snapshot"
+    file: "src/decision_modal_snapshot.rs"
+    functions_count: 6
+    architecture_map:
+    functions:
+      - name: "sla_grade_str"
+        signature: "pub fn sla_grade_str(&self) -> &'static str"
+        outputs: 4
+      - name: "strip_python_comment_line"
+        signature: "pub fn strip_python_comment_line(line: &str) -> &str"
+        outputs: 1
+      - name: "audit_modal_iac_source"
+        signature: "pub fn audit_modal_iac_source(src: &str) -> ModalSnapshotAudit"
+        outputs: 3
+      - name: "classify_cold_start_sla"
+        signature: "pub fn classify_cold_start_sla("
+        outputs: 4
+        domains:
+          cold_ms: "[0.0..600000.0]"
+          warm_ms: "[0.0..600000.0]"
+          max_cold_ms: "[1.0..600000.0]"
+          max_warm_ms: "[1.0..600000.0]"
+      - name: "parse_systemone_verdict_strict"
+        signature: "pub fn parse_systemone_verdict_strict(json_str: &str) -> (u8, f64)"
+        outputs: 2
+      - name: "select_dual_track_backend"
+        signature: "pub fn select_dual_track_backend("
+        outputs: 3
+        domains:
+          local_ms: "[0.0..600000.0]"
+          cloud_cold_ms: "[0.0..600000.0]"
   - module: "decision_systemone"
     file: "src/decision_systemone.rs"
     functions_count: 8

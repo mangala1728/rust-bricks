@@ -64,6 +64,7 @@ pub mod curve_fit_trend;
 pub mod decision_local_edge;
 pub mod decision_mcts;
 pub mod decision_minimax_alphabeta;
+pub mod decision_modal_snapshot;
 pub mod decision_systemone;
 pub mod dlt_extended_header;
 pub mod dlt_protocol_header;
