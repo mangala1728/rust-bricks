@@ -6,7 +6,7 @@ catalog_version: "1.0.0"
 repository: "https://github.com/mangala1728/rust-bricks"
 standard: "09-contract-boundary"
 zero_dependencies: true
-total_functions: 1097
+total_functions: 1103
 modules:
   - module: "agent_quota_fallback"
     file: "src/agent_quota_fallback.rs"
@@ -6331,6 +6331,33 @@ modules:
         outputs: 2
         domains:
           tol_ms: "[1..5000]"
+  - module: "sys_bin_dispatch"
+    file: "src/sys_bin_dispatch.rs"
+    functions_count: 6
+    architecture_map:
+      - "- Role: core/sys_bin_dispatch — Pure-std cross-platform Rust binary candidate builder & dispatch target selector"
+      - "- Inputs: Repository root path, binary name, `TargetOs` (`Windows` | `Posix`), `AGY_FORCE_PYTHON` flag, probe hits"
+      - "- Outputs: Validated `Vec<String>` binary candidates, `DispatchTarget` enum, and escaped JSON dispatch plan"
+      - "- Invariants: Zero external dependencies; `#![forbid(unsafe_code)]`; zero mutable globals; zero recursion (`R09-7`); nesting depth <= 2; exact `@outputs` & length guards."
+    functions:
+      - name: "is_valid_bin_name"
+        signature: "pub fn is_valid_bin_name(name: &str) -> bool"
+        outputs: 3
+      - name: "is_valid_root_dir"
+        signature: "pub fn is_valid_root_dir(root: &str) -> bool"
+        outputs: 4
+      - name: "normalize_root_preserving_unc"
+        signature: "pub fn normalize_root_preserving_unc(root: &str) -> (String, char)"
+        outputs: 2
+      - name: "build_binary_candidates"
+        signature: "pub fn build_binary_candidates(repo_root: &str, bin_name: &str, os: TargetOs) -> Vec<String>"
+        outputs: 4
+      - name: "select_dispatch_target"
+        signature: "pub fn select_dispatch_target("
+        outputs: 8
+      - name: "format_dispatch_plan_json"
+        signature: "pub fn format_dispatch_plan_json(target: &DispatchTarget) -> String"
+        outputs: 4
   - module: "sys_path"
     file: "src/sys_path.rs"
     functions_count: 3

@@ -3,7 +3,7 @@
   "repository": "https://github.com/mangala1728/rust-bricks",
   "standard": "09-contract-boundary",
   "zero_dependencies": true,
-  "total_functions": 1097,
+  "total_functions": 1103,
   "modules": [
     {
       "module": "agent_quota_fallback",
@@ -6549,6 +6549,43 @@
           "name": "snap_subtitles_to_vad_boundaries",
           "signature": "pub fn snap_subtitles_to_vad_boundaries(",
           "outputs": 2
+        }
+      ]
+    },
+    {
+      "module": "sys_bin_dispatch",
+      "file": "src/sys_bin_dispatch.rs",
+      "functions_count": 6,
+      "functions": [
+        {
+          "name": "is_valid_bin_name",
+          "signature": "pub fn is_valid_bin_name(name: &str) -> bool",
+          "outputs": 3
+        },
+        {
+          "name": "is_valid_root_dir",
+          "signature": "pub fn is_valid_root_dir(root: &str) -> bool",
+          "outputs": 4
+        },
+        {
+          "name": "normalize_root_preserving_unc",
+          "signature": "pub fn normalize_root_preserving_unc(root: &str) -> (String, char)",
+          "outputs": 2
+        },
+        {
+          "name": "build_binary_candidates",
+          "signature": "pub fn build_binary_candidates(repo_root: &str, bin_name: &str, os: TargetOs) -> Vec<String>",
+          "outputs": 4
+        },
+        {
+          "name": "select_dispatch_target",
+          "signature": "pub fn select_dispatch_target(",
+          "outputs": 8
+        },
+        {
+          "name": "format_dispatch_plan_json",
+          "signature": "pub fn format_dispatch_plan_json(target: &DispatchTarget) -> String",
+          "outputs": 4
         }
       ]
     },
