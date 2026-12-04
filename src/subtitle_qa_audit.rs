@@ -29,9 +29,28 @@ pub struct CpsAuditReport {
     pub green: usize,
     pub inverted: usize,
     pub dummy_half_sec: usize,
+    pub overlaps: usize,
+    pub token_tears: usize,
     pub red_entries: Vec<SrtEntry>,
     pub inverted_entries: Vec<SrtEntry>,
     pub dummy_entries: Vec<SrtEntry>,
+    pub overlap_indices: Vec<usize>,
+    pub tear_indices: Vec<usize>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RawSpeechSpan {
+    pub start_ms: u32,
+    pub end_ms: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RawVadAuditReport {
+    pub total_subs: usize,
+    pub onset_fail: usize,
+    pub offset_fail: usize,
+    pub silent_leak_subs: usize,
+    pub max_leak_ms: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -220,7 +239,109 @@ pub fn parse_srt_content(content: &str) -> Vec<SrtEntry> {
     entries
 }
 
-/// 執行 CPS 語速三段分級與異常短幀/倒錯檢測
+const PROTECTED_SACRED_TERMS: &[&str] = &[
+    "雅淑妲",
+    "巴拉茹阿瑪",
+    "溫達文",
+    "溫達瓦納",
+    "阿爾諸納",
+    "納茹阿達",
+    "哥瓦爾丹",
+    "阿瑞施塔",
+    "菩塔娜",
+    "普塔娜",
+    "維施努",
+    "布茹阿瑪",
+    "超然逍遙時光",
+    "逍遙時光",
+    "拉克施瑪納",
+    "薩茹阿斯瓦緹",
+    "普茹阿朗巴",
+    "瑪尼格瑞瓦",
+];
+
+/// 檢查單一保護專名是否恰被前後兩句截斷
+/// @outputs: 1
+fn matches_sacred_split(prev_trimmed: &str, next_trimmed: &str, term: &str) -> bool {
+    for (byte_idx, _) in term.char_indices().skip(1) {
+        let (prefix, suffix) = term.split_at(byte_idx);
+        if prev_trimmed.ends_with(prefix) && next_trimmed.starts_with(suffix) {
+            return true;
+        }
+    }
+    false
+}
+
+const BROKEN_ASCII_NAMES: &[&str] = &[
+    "krishna",
+    "radha",
+    "balarama",
+    "hanuman",
+    "govardhana",
+    "vrindavana",
+    "yashoda",
+    "nandagopa",
+];
+
+/// 判斷前後相鄰 ASCII 片段是否為同一英文專名或單詞被攔腰截斷
+/// @outputs: 1
+fn is_broken_ascii_token_pair(prev_trimmed: &str, next_trimmed: &str) -> bool {
+    let prev_word: String = prev_trimmed
+        .chars()
+        .rev()
+        .take_while(|c| c.is_ascii_alphabetic())
+        .collect::<String>()
+        .chars()
+        .rev()
+        .collect();
+    let next_word: String = next_trimmed
+        .chars()
+        .take_while(|c| c.is_ascii_alphabetic())
+        .collect();
+    if prev_word.is_empty() || next_word.is_empty() {
+        return false;
+    }
+    let Some(n_first) = next_word.chars().next() else {
+        return false;
+    };
+    if !n_first.is_ascii_lowercase() {
+        return false;
+    }
+    let combined = format!("{prev_word}{next_word}").to_ascii_lowercase();
+    if BROKEN_ASCII_NAMES.iter().any(|&name| combined == name) {
+        return true;
+    }
+    let prev_single_lower =
+        prev_word.len() == 1 && prev_word.chars().next().is_some_and(|c| c.is_ascii_lowercase());
+    next_word.len() == 1 || prev_single_lower
+}
+
+/// 判斷相鄰兩句之間是否發生英文單詞或梵語專名攔腰截斷
+/// @outputs: 1
+fn is_pair_token_tear(prev_text: &str, next_text: &str) -> bool {
+    let prev_trimmed = prev_text.trim_end();
+    let next_trimmed = next_text.trim_start();
+    if is_broken_ascii_token_pair(prev_trimmed, next_trimmed) {
+        return true;
+    }
+    PROTECTED_SACRED_TERMS
+        .iter()
+        .any(|&term| matches_sacred_split(prev_trimmed, next_trimmed, term))
+}
+
+/// 掃描相鄰字幕間的英文單詞或梵語專有名詞攔腰截斷，回傳後句字幕編號清單
+/// @outputs: 1
+pub fn detect_mid_word_tears(subs: &[SrtEntry]) -> Vec<usize> {
+    let mut tears = Vec::new();
+    for i in 0..subs.len().saturating_sub(1) {
+        if is_pair_token_tear(&subs[i].text, &subs[i + 1].text) {
+            tears.push(subs[i + 1].idx);
+        }
+    }
+    tears
+}
+
+/// 執行 CPS 語速三段分級與異常短幀/倒錯/重疊/斷詞檢測
 /// @outputs: 2
 /// @domain: red_tenths [10..500]
 /// @domain: orange_tenths [10..500]
@@ -252,9 +373,19 @@ pub fn audit_srt_cps(
         }
     }
 
+    let mut overlap_indices = Vec::new();
+    for i in 0..subs.len().saturating_sub(1) {
+        if subs[i + 1].start_ms < subs[i].end_ms {
+            overlap_indices.push(subs[i + 1].idx);
+        }
+    }
+    let tear_indices = detect_mid_word_tears(subs);
+
     let red = red_entries.len();
     let inverted = inverted_entries.len();
     let dummy_half_sec = dummy_entries.len();
+    let overlaps = overlap_indices.len();
+    let token_tears = tear_indices.len();
     let green = subs.len().saturating_sub(red + orange_count + inverted);
 
     Some(CpsAuditReport {
@@ -264,10 +395,26 @@ pub fn audit_srt_cps(
         green,
         inverted,
         dummy_half_sec,
+        overlaps,
+        token_tears,
         red_entries,
         inverted_entries,
         dummy_entries,
+        overlap_indices,
+        tear_indices,
     })
+}
+
+/// 若累積詞元不在白名單內則記錄並清空暫存
+/// @outputs: 1
+fn flush_unlisted_word(current: &mut String, allowlist: &[&str], hits: &mut Vec<String>) {
+    if current.is_empty() {
+        return;
+    }
+    if !allowlist.contains(&current.as_str()) {
+        hits.push(current.clone());
+    }
+    current.clear();
 }
 
 /// 掃描單句文本內的 ASCII 英文字詞（不含白名單專有名詞）
@@ -279,16 +426,11 @@ fn collect_residual_ascii_words(text: &str, allowlist: &[&str]) -> Vec<String> {
     for ch in text.chars() {
         if ch.is_ascii_alphabetic() {
             current.push(ch);
-        } else if !current.is_empty() {
-            if !allowlist.contains(&current.as_str()) {
-                hits.push(current.clone());
-            }
-            current.clear();
+        } else {
+            flush_unlisted_word(&mut current, allowlist, &mut hits);
         }
     }
-    if !current.is_empty() && !allowlist.contains(&current.as_str()) {
-        hits.push(current);
-    }
+    flush_unlisted_word(&mut current, allowlist, &mut hits);
     hits
 }
 
@@ -356,7 +498,7 @@ fn extract_json_seconds_as_ms(obj: &str, key: &str) -> Option<u32> {
     let num_str: String = obj[pos + pat.len() + colon + 1..]
         .trim_start()
         .chars()
-        .take_while(|c| c.is_ascii_digit() || *c == '.')
+        .take_while(|c| c.is_ascii_digit() || matches!(c, '.' | 'e' | 'E' | '+' | '-'))
         .collect();
     let secs: f64 = num_str.parse().ok()?;
     if secs < 0.0 || secs > 86_400.0 {
@@ -415,15 +557,16 @@ fn extract_json_string(obj: &str, key: &str) -> Option<String> {
     None
 }
 
-/// 從 sentence_speech_boundaries.json 解析所有句段邊界物件
+/// 提取 JSON 陣列欄位中的物件切片清單
 /// @outputs: 1
-pub fn parse_speech_boundaries_json(json_str: &str) -> Vec<SpeechSentenceBoundary> {
-    let mut items = Vec::new();
-    let Some(key_pos) = json_str.find("\"sentences\"") else {
-        return items;
+fn extract_json_array_objects<'a>(json_str: &'a str, array_key: &str) -> Vec<&'a str> {
+    let mut objects = Vec::new();
+    let pat = format!("\"{array_key}\"");
+    let Some(key_pos) = json_str.find(&pat) else {
+        return objects;
     };
     let Some(arr_rel) = json_str[key_pos..].find('[') else {
-        return items;
+        return objects;
     };
     let mut depth = 0usize;
     let mut in_str = false;
@@ -454,17 +597,44 @@ pub fn parse_speech_boundaries_json(json_str: &str) -> Vec<SpeechSentenceBoundar
             depth += 1;
         } else if ch == '}' && depth == 1 {
             depth = 0;
-            let obj = &json_str[obj_start..=abs];
-            if let Some(b) = parse_single_boundary_object(obj) {
-                items.push(b);
-            }
+            objects.push(&json_str[obj_start..=abs]);
         } else if ch == '}' {
             depth = depth.saturating_sub(1);
         } else if ch == ']' && depth == 0 {
             break;
         }
     }
+    objects
+}
+
+/// 從 sentence_speech_boundaries.json 解析所有句段邊界物件
+/// @outputs: 1
+pub fn parse_speech_boundaries_json(json_str: &str) -> Vec<SpeechSentenceBoundary> {
+    let mut items = Vec::new();
+    for obj in extract_json_array_objects(json_str, "sentences") {
+        if let Some(b) = parse_single_boundary_object(obj) {
+            items.push(b);
+        }
+    }
     items
+}
+
+/// 從 vad_speech_timestamps.json 解析原始純人聲活動區段清單
+/// @outputs: 1
+pub fn parse_raw_vad_timestamps_json(json_str: &str) -> Vec<RawSpeechSpan> {
+    let mut spans = Vec::new();
+    for obj in extract_json_array_objects(json_str, "speech_segments") {
+        let Some(start_ms) = extract_json_seconds_as_ms(obj, "start") else {
+            continue;
+        };
+        let Some(end_ms) = extract_json_seconds_as_ms(obj, "end") else {
+            continue;
+        };
+        if end_ms > start_ms {
+            spans.push(RawSpeechSpan { start_ms, end_ms });
+        }
+    }
+    spans
 }
 
 /// 將單一 boundary JSON 物件片段轉換為結構體
@@ -487,16 +657,24 @@ fn parse_single_boundary_object(obj: &str) -> Option<SpeechSentenceBoundary> {
     })
 }
 
+struct VadTurnAccumulator {
+    turn_start_pass: usize,
+    turn_end_pass: usize,
+    discrepancies: Vec<VadDiscrepancy>,
+}
+
 /// 檢驗單一句段之起始與結束 VAD 時間誤差
 /// @outputs: 1
+/// @domain: tol_ms [1..5000]
 fn evaluate_single_vad_turn(
     sent: &SpeechSentenceBoundary,
     by_idx: &BTreeMap<usize, &SrtEntry>,
     tol_ms: u32,
-    turn_start_pass: &mut usize,
-    turn_end_pass: &mut usize,
-    discrepancies: &mut Vec<VadDiscrepancy>,
+    acc: &mut VadTurnAccumulator,
 ) {
+    if !(1..=5000).contains(&tol_ms) {
+        return;
+    }
     if !sent.has_speech || sent.subtitle_indices.is_empty() {
         return;
     }
@@ -514,9 +692,9 @@ fn evaluate_single_vad_turn(
     );
     let d_start = first_sub.start_ms.abs_diff(sent.speech_start_ms);
     if d_start <= tol_ms {
-        *turn_start_pass += 1;
+        acc.turn_start_pass += 1;
     } else {
-        discrepancies.push(VadDiscrepancy {
+        acc.discrepancies.push(VadDiscrepancy {
             group_id: sent.group_id,
             sub_idx: first_sub.idx,
             kind: VadErrorKind::StartError,
@@ -528,9 +706,9 @@ fn evaluate_single_vad_turn(
     }
     let d_end = last_sub.end_ms.abs_diff(sent.speech_end_ms);
     if d_end <= tol_ms {
-        *turn_end_pass += 1;
+        acc.turn_end_pass += 1;
     } else {
-        discrepancies.push(VadDiscrepancy {
+        acc.discrepancies.push(VadDiscrepancy {
             group_id: sent.group_id,
             sub_idx: last_sub.idx,
             kind: VadErrorKind::EndError,
@@ -559,26 +737,100 @@ pub fn evaluate_vad_boundaries(
         by_idx.insert(s.idx, s);
     }
 
-    let mut turn_start_pass = 0usize;
-    let mut turn_end_pass = 0usize;
-    let mut discrepancies = Vec::new();
+    let mut acc = VadTurnAccumulator {
+        turn_start_pass: 0,
+        turn_end_pass: 0,
+        discrepancies: Vec::new(),
+    };
     for sent in boundaries {
-        evaluate_single_vad_turn(
-            sent,
-            &by_idx,
-            tol_ms,
-            &mut turn_start_pass,
-            &mut turn_end_pass,
-            &mut discrepancies,
-        );
+        evaluate_single_vad_turn(sent, &by_idx, tol_ms, &mut acc);
     }
 
     Some(VadAuditReport {
         total_turns: boundaries.len(),
         total_subs: subs.len(),
-        turn_start_pass,
-        turn_end_pass,
-        discrepancies,
+        turn_start_pass: acc.turn_start_pass,
+        turn_end_pass: acc.turn_end_pass,
+        discrepancies: acc.discrepancies,
+    })
+}
+
+/// 計算單條字幕與原始語音區段之重疊及起訖合格狀態
+/// @outputs: 1
+/// @domain: tol_ms [1..5000]
+fn check_single_sub_raw_vad(
+    spans: &[RawSpeechSpan],
+    sub: &SrtEntry,
+    tol_ms: u32,
+) -> (u32, bool, bool) {
+    if !(1..=5000).contains(&tol_ms) {
+        return (0, false, false);
+    }
+    let mut overlap_ms = 0u32;
+    let mut onset_ok = false;
+    let mut offset_ok = false;
+    for sp in spans {
+        let ov_s = sub.start_ms.max(sp.start_ms);
+        let ov_e = sub.end_ms.min(sp.end_ms);
+        if ov_e > ov_s {
+            overlap_ms = overlap_ms.saturating_add(ov_e - ov_s);
+        }
+        if sub.start_ms.saturating_add(tol_ms) >= sp.start_ms && sub.start_ms <= sp.end_ms {
+            onset_ok = true;
+        }
+        if sub.end_ms >= sp.start_ms && sub.end_ms <= sp.end_ms.saturating_add(tol_ms) {
+            offset_ok = true;
+        }
+    }
+    (overlap_ms, onset_ok, offset_ok)
+}
+
+/// 以原始獨立 vad_speech_timestamps.json 檢驗每條字幕之無聲洩漏與起訖對齊
+/// @outputs: 2
+/// @domain: tol_ms [1..5000]
+/// @domain: max_leak_ms [0..10000]
+pub fn evaluate_raw_vad_consistency(
+    spans: &[RawSpeechSpan],
+    subs: &[SrtEntry],
+    tol_ms: u32,
+    max_leak_ms: u32,
+) -> Option<RawVadAuditReport> {
+    if !(1..=5000).contains(&tol_ms) || max_leak_ms > 10_000 {
+        return None;
+    }
+    let mut onset_fail = 0usize;
+    let mut offset_fail = 0usize;
+    let mut silent_leak_subs = 0usize;
+    let mut max_leak_seen = 0u32;
+
+    for sub in subs {
+        if sub.end_ms <= sub.start_ms {
+            onset_fail += 1;
+            offset_fail += 1;
+            continue;
+        }
+        let (overlap_ms, onset_ok, offset_ok) = check_single_sub_raw_vad(spans, sub, tol_ms);
+        let leak_ms = sub.duration_ms.saturating_sub(overlap_ms);
+        if leak_ms > max_leak_seen {
+            max_leak_seen = leak_ms;
+        }
+        if leak_ms > max_leak_ms {
+            silent_leak_subs += 1;
+        }
+        if !onset_ok {
+            onset_fail += 1;
+        }
+        if !offset_ok {
+            offset_fail += 1;
+        }
+    }
+
+    Some(RawVadAuditReport {
+        total_subs: subs.len(),
+        onset_fail,
+        offset_fail,
+        silent_leak_subs,
+        max_leak_ms: max_leak_seen,
     })
 }
 
@@ -590,6 +842,9 @@ pub fn snap_subtitles_to_vad_boundaries(
     subs: &[SrtEntry],
     tol_ms: u32,
 ) -> Option<Vec<SrtEntry>> {
+    if !(1..=5000).contains(&tol_ms) {
+        return None;
+    }
     let report = evaluate_vad_boundaries(boundaries, subs, tol_ms)?;
     let mut fixed = subs.to_vec();
     let mut idx_pos = BTreeMap::new();
@@ -685,5 +940,60 @@ mod tests {
             let recheck = evaluate_vad_boundaries(&boundaries, &fixed, 100);
             assert!(recheck.is_some_and(|r| r.discrepancies.is_empty()));
         }
+    }
+
+    /// @outputs: 1
+    #[test]
+    fn test_overlap_and_mid_word_tear_detection() {
+        let srt = "1\n00:00:01,000 --> 00:00:03,000\n我們的Krishn\n\n2\n00:00:02,800 --> 00:00:04,500\na來了！\n\n3\n00:00:05,000 --> 00:00:07,000\n請問雅淑\n\n4\n00:00:07,050 --> 00:00:09,000\n妲母親在哪裡？\n";
+        let entries = parse_srt_content(srt);
+        let rep = audit_srt_cps(&entries, 120, 90);
+        assert!(rep.is_some());
+        if let Some(r) = rep {
+            assert_eq!(r.overlaps, 1);
+            assert_eq!(r.overlap_indices, vec![2]);
+            assert_eq!(r.token_tears, 2);
+            assert_eq!(r.tear_indices, vec![2, 4]);
+        }
+    }
+
+    /// @outputs: 1
+    #[test]
+    fn test_raw_vad_consistency_catches_silent_leak() {
+        let raw_json = r#"{
+  "speech_segments": [
+    {"id": 1, "start": 1.000, "end": 2.500}
+  ]
+}"#;
+        let spans = parse_raw_vad_timestamps_json(raw_json);
+        assert_eq!(spans.len(), 1);
+        let srt = "1\n00:00:00,200 --> 00:00:03,800\n整句有大量靜音洩漏\n";
+        let subs = parse_srt_content(srt);
+        let rep = evaluate_raw_vad_consistency(&spans, &subs, 100, 300);
+        assert!(rep.is_some());
+        if let Some(r) = rep {
+            assert_eq!(r.onset_fail, 1);
+            assert_eq!(r.offset_fail, 1);
+            assert_eq!(r.silent_leak_subs, 1);
+            assert!(r.max_leak_ms > 2000);
+        }
+    }
+
+    /// @outputs: 1
+    #[test]
+    fn test_redteam_regressions_sci_json_inverted_vad_and_false_tears() {
+        let sci = r#"{"speech_segments":[{"start":1e-3,"end":2.5},{"start":5e-1,"end":1.0}]}"#;
+        let spans = parse_raw_vad_timestamps_json(sci);
+        assert_eq!(spans.len(), 2);
+        assert_eq!(spans[0].start_ms, 1);
+        assert_eq!(spans[1].start_ms, 500);
+
+        let inv_subs = parse_srt_content("1\n00:00:05,000 --> 00:00:01,000\n倒錯\n");
+        let inv_rep = evaluate_raw_vad_consistency(&spans, &inv_subs, 100, 300);
+        assert!(inv_rep.is_some_and(|r| r.onset_fail == 1 && r.offset_fail == 1));
+
+        let clean_srt = "1\n00:00:01,000 --> 00:00:02,000\n維生素 B\n\n2\n00:00:02,100 --> 00:00:03,000\ncomplex 很重要\n\n3\n00:00:04,000 --> 00:00:05,000\n他很健康\n\n4\n00:00:05,100 --> 00:00:06,000\n薩克斯風\n";
+        let clean_entries = parse_srt_content(clean_srt);
+        assert!(detect_mid_word_tears(&clean_entries).is_empty());
     }
 }
