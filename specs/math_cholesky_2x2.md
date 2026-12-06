@@ -14,7 +14,9 @@
 // Invariants: 0 external dependencies, line 1 domain guard, functions <= 60 lines
 
 /// @outputs: 3
-/// @domain: a > 0.0, a * c - b * b > 0.0
+/// @domain: a [1e-12..1e12]
+/// @domain: b [-1e12..1e12]
+/// @domain: c [1e-12..1e12]
 pub fn math_cholesky_decompose_2x2(
     a: f64,
     b: f64,
