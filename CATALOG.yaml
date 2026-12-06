@@ -6,7 +6,7 @@ catalog_version: "1.0.0"
 repository: "https://github.com/mangala1728/rust-bricks"
 standard: "09-contract-boundary"
 zero_dependencies: true
-total_functions: 1103
+total_functions: 1112
 modules:
   - module: "agent_quota_fallback"
     file: "src/agent_quota_fallback.rs"
@@ -6288,7 +6288,7 @@ modules:
           tol_ms: "[1..5000]"
   - module: "subtitle_qa_audit"
     file: "src/subtitle_qa_audit.rs"
-    functions_count: 9
+    functions_count: 12
     architecture_map:
       - "Role: media/subtitle_qa_audit — 影視字幕 SRT 解析、CPS 語速分級、殘留英文字詞掃描與 VAD 語音邊界驗收 Hook 純函式積木。"
       - "Inputs: SRT 純文字內容、sentence_speech_boundaries.json 純文字內容、閾值與容差參數。"
@@ -6309,6 +6309,9 @@ modules:
       - name: "parse_srt_content"
         signature: "pub fn parse_srt_content(content: &str) -> Vec<SrtEntry>"
         outputs: 1
+      - name: "detect_mid_word_tears"
+        signature: "pub fn detect_mid_word_tears(subs: &[SrtEntry]) -> Vec<usize>"
+        outputs: 1
       - name: "audit_srt_cps"
         signature: "pub fn audit_srt_cps("
         outputs: 2
@@ -6321,16 +6324,67 @@ modules:
       - name: "parse_speech_boundaries_json"
         signature: "pub fn parse_speech_boundaries_json(json_str: &str) -> Vec<SpeechSentenceBoundary>"
         outputs: 1
+      - name: "parse_raw_vad_timestamps_json"
+        signature: "pub fn parse_raw_vad_timestamps_json(json_str: &str) -> Vec<RawSpeechSpan>"
+        outputs: 1
       - name: "evaluate_vad_boundaries"
         signature: "pub fn evaluate_vad_boundaries("
         outputs: 2
         domains:
           tol_ms: "[1..5000]"
+      - name: "evaluate_raw_vad_consistency"
+        signature: "pub fn evaluate_raw_vad_consistency("
+        outputs: 2
+        domains:
+          tol_ms: "[1..5000]"
+          max_leak_ms: "[0..10000]"
       - name: "snap_subtitles_to_vad_boundaries"
         signature: "pub fn snap_subtitles_to_vad_boundaries("
         outputs: 2
         domains:
           tol_ms: "[1..5000]"
+  - module: "subtitle_rsvp_splitter"
+    file: "src/subtitle_rsvp_splitter.rs"
+    functions_count: 4
+    architecture_map:
+      - "Role: media/subtitle_rsvp_splitter — 影視字幕雙向邊界重平衡、原子專名保護 RSVP 短句拆分與零重疊時間軸排程純函式積木。"
+      - "Inputs: 解析後之 SrtEntry 切片、target_cps_tenths、max_cps_tenths、min_dur_ms。"
+      - "Outputs: 優化並拆句後之 Vec<SrtEntry>、標準 SRT 字串。"
+      - "Invariants: 零外部依賴、零全域可變狀態、禁止 unsafe、無遞迴、函式 <= 100 行、巢狀 <= 2、絕不攔腰切斷英文或梵語專名。"
+    functions:
+      - name: "tokenize_atomic_units"
+        signature: "pub fn tokenize_atomic_units(text: &str) -> Vec<String>"
+        outputs: 1
+      - name: "split_text_into_rsvp_chunks"
+        signature: "pub fn split_text_into_rsvp_chunks(text: &str, max_chars: usize) -> Option<Vec<String>>"
+        outputs: 2
+        domains:
+          max_chars: "[4..30]"
+      - name: "optimize_and_split_srt_entries"
+        signature: "pub fn optimize_and_split_srt_entries("
+        outputs: 2
+        domains:
+          target_cps_tenths: "[10..500]"
+          max_cps_tenths: "[10..500]"
+          min_dur_ms: "[100..10000]"
+      - name: "render_srt_entries"
+        signature: "pub fn render_srt_entries(entries: &[SrtEntry], with_bom: bool) -> String"
+        outputs: 1
+  - module: "subtitle_vtt_export"
+    file: "src/subtitle_vtt_export.rs"
+    functions_count: 2
+    architecture_map:
+      - "Role: media/subtitle_vtt_export — YouTube 獨立上傳用 UTF-8 無 BOM 剝除與 SRT→WebVTT 轉換純函式積木。"
+      - "Inputs: SRT 純文字內容、BCP-47 語言代碼（如 zh-TW / zh-CN）。"
+      - "Outputs: 無 BOM 之標準 WebVTT 字串與正規化 SRT 字串。"
+      - "Invariants: 零外部依賴、零全域可變狀態、禁止 unsafe、無遞迴、函式 <= 100 行、巢狀 <= 2。"
+    functions:
+      - name: "normalize_utf8_no_bom"
+        signature: "pub fn normalize_utf8_no_bom(text: &str) -> String"
+        outputs: 1
+      - name: "convert_srt_to_webvtt"
+        signature: "pub fn convert_srt_to_webvtt(srt_text: &str, lang_code: &str) -> String"
+        outputs: 1
   - module: "sys_bin_dispatch"
     file: "src/sys_bin_dispatch.rs"
     functions_count: 6

@@ -8,6 +8,7 @@
 
 use std::env;
 use std::fs;
+use std::io::Read;
 use std::process;
 
 use rust_bricks::subtitle_qa_audit::{
@@ -16,22 +17,24 @@ use rust_bricks::subtitle_qa_audit::{
     parse_speech_boundaries_json, parse_srt_content, snap_subtitles_to_vad_boundaries,
     CpsAuditReport, SrtEntry, VadErrorKind,
 };
+use rust_bricks::subtitle_rsvp_splitter::{optimize_and_split_srt_entries, render_srt_entries};
+use rust_bricks::subtitle_vtt_export::{convert_srt_to_webvtt, normalize_utf8_no_bom};
 
 /// 列印使用說明
 /// @outputs: 1
 fn print_usage() {
     eprintln!(r#"
-subtitle_qa_gate — 影視字幕多模態 QA 門禁統一入口 (Rust 原生版)
+subtitle_qa_gate — 影視字幕多模態 QA 與處理統一入口 (Rust 原生版)
 
 用法:
   subtitle_qa_gate cps <srt_file> [--red N] [--orange N] [--json] [--strict] [--warn-only]
-      檢驗 SRT 字幕每秒字數 (CPS)、重疊、詞元攔腰截斷、異常 <=0.55s 短幀與時間倒錯
   subtitle_qa_gate check-eng <srt_file> [--allow NAME,...] [--json]
-      掃描尚未翻譯的殘留英文詞句（預設放行 Krishna, Balarama, KRISHNA）
   subtitle_qa_gate vad-qa <boundaries.json> <srt_file> [--tol-ms N] [--fix-out <out.srt>] [--json]
-      檢驗字幕起訖時間與語音活動偵測邊界誤差是否 <= 100ms，並可選填輸出修正檔
   subtitle_qa_gate vad-raw-qa <vad_speech_timestamps.json> <srt_file> [--tol-ms N] [--max-leak-ms N] [--json]
-      以原始純人聲時間戳檢驗每條字幕之無聲洩漏與起訖邊界對齊
+  subtitle_qa_gate rsvp-split <in.srt> <out.srt> [--target-cps N] [--max-cps N] [--min-dur-ms N] [--no-bom]
+  subtitle_qa_gate export-yt <in.srt> <out_prefix> [--lang zh-TW] [--force]
+  subtitle_qa_gate align-pipeline <in.srt> <out.srt> [--name NAME]
+  subtitle_qa_gate hook-post-edit
 "#);
 }
 
@@ -112,6 +115,10 @@ fn handle_cps(args: &[String]) {
         }
     };
     let subs = parse_srt_content(&content);
+    if subs.is_empty() {
+        eprintln!("❌ 錯誤: '{}' 未解析出任何有效 SRT 字幕（Fail-Closed）", opts.srt_path);
+        process::exit(1);
+    }
     let Some(rep) = audit_srt_cps(&subs, opts.red_tenths, opts.orange_tenths) else {
         eprintln!("❌ 門檻數值超出合法範圍 [1.0..50.0]");
         process::exit(1);
@@ -190,7 +197,7 @@ fn handle_check_eng(args: &[String]) {
 }
 
 /// 寫出修正後之 SRT 檔案
-/// @outputs: 1
+/// @outputs: 2
 fn write_fixed_srt_file(out_path: &str, fixed: &[SrtEntry]) {
     let mut buf = String::from("\u{FEFF}");
     for s in fixed {
@@ -259,9 +266,11 @@ fn handle_vad_qa(args: &[String]) {
         process::exit(1);
     };
 
+    let mut fixed_written = false;
     if let Some(out_path) = fix_out {
         if let Some(fixed) = snap_subtitles_to_vad_boundaries(&boundaries, &subs, tol_ms) {
             write_fixed_srt_file(out_path, &fixed);
+            fixed_written = true;
         }
     }
 
@@ -270,7 +279,7 @@ fn handle_vad_qa(args: &[String]) {
             r#"{{"turns":{},"subs":{},"start_pass":{},"end_pass":{},"discrepancies":{}}}"#,
             rep.total_turns, rep.total_subs, rep.turn_start_pass, rep.turn_end_pass, rep.discrepancies.len()
         );
-        let ok = rep.discrepancies.is_empty() || fix_out.is_some();
+        let ok = !subs.is_empty() && (rep.discrepancies.is_empty() || fixed_written);
         process::exit(if ok { 0 } else { 1 });
     }
     println!("=== [SUBTITLE QA GATE: VAD HOOK (RUST)] ===");
@@ -283,7 +292,7 @@ fn handle_vad_qa(args: &[String]) {
         };
         println!("  • [{tag}] group={} #{} err={}ms", d.group_id, d.sub_idx, d.error_ms);
     }
-    let ok = rep.discrepancies.is_empty() || fix_out.is_some();
+    let ok = !subs.is_empty() && (rep.discrepancies.is_empty() || fixed_written);
     process::exit(if ok { 0 } else { 1 });
 }
 
@@ -332,6 +341,10 @@ fn handle_vad_raw_qa(args: &[String]) {
     };
     let spans = parse_raw_vad_timestamps_json(&raw_json);
     let subs = parse_srt_content(&srt_str);
+    if subs.is_empty() {
+        eprintln!("❌ 錯誤: '{srt_path}' 未解析出任何有效 SRT 字幕（Fail-Closed）");
+        process::exit(1);
+    }
     let Some(rep) = evaluate_raw_vad_consistency(&spans, &subs, tol_ms, max_leak_ms) else {
         eprintln!("❌ 參數超出合法範圍 (tol_ms [1..5000], max_leak_ms [0..10000])");
         process::exit(1);
@@ -352,6 +365,254 @@ fn handle_vad_raw_qa(args: &[String]) {
     process::exit(if ok { 0 } else { 1 });
 }
 
+/// 處理 rsvp-split 子指令
+/// @outputs: 2
+fn handle_rsvp_split(args: &[String]) {
+    if args.len() < 4 {
+        eprintln!("❌ 錯誤: rsvp-split 需要 <in.srt> <out.srt>");
+        process::exit(1);
+    }
+    let in_path = &args[2];
+    let out_path = &args[3];
+    let mut target_tenths: u32 = 75;
+    let mut max_tenths: u32 = 110;
+    let mut min_dur_ms: u32 = 850;
+    let mut with_bom = true;
+    let mut i = 4;
+    while i < args.len() {
+        let a = args[i].as_str();
+        if a == "--target-cps" && i + 1 < args.len() {
+            target_tenths = args[i + 1].parse::<f64>().map(|v| (v * 10.0).round() as u32).unwrap_or(75);
+            i += 2;
+        } else if a == "--max-cps" && i + 1 < args.len() {
+            max_tenths = args[i + 1].parse::<f64>().map(|v| (v * 10.0).round() as u32).unwrap_or(110);
+            i += 2;
+        } else if a == "--min-dur" && i + 1 < args.len() {
+            min_dur_ms = args[i + 1].parse::<f64>().map(|v| (v * 1000.0).round() as u32).unwrap_or(850);
+            i += 2;
+        } else if a == "--min-dur-ms" && i + 1 < args.len() {
+            min_dur_ms = args[i + 1].parse().unwrap_or(850);
+            i += 2;
+        } else if a == "--no-bom" {
+            with_bom = false;
+            i += 1;
+        } else {
+            i += 1;
+        }
+    }
+    let Ok(content) = fs::read_to_string(in_path) else {
+        eprintln!("❌ 無法讀取輸入 SRT '{in_path}'");
+        process::exit(1);
+    };
+    let subs = parse_srt_content(&content);
+    if subs.is_empty() {
+        eprintln!("❌ 錯誤: '{in_path}' 未解析出任何有效 SRT 字幕（Fail-Closed）");
+        process::exit(1);
+    }
+    let Some(new_subs) = optimize_and_split_srt_entries(&subs, target_tenths, max_tenths, min_dur_ms) else {
+        eprintln!("❌ RSVP 參數超出合法範圍");
+        process::exit(1);
+    };
+    let rendered = render_srt_entries(&new_subs, with_bom);
+    if let Err(e) = fs::write(out_path, rendered) {
+        eprintln!("❌ 寫出 '{out_path}' 失敗: {e}");
+        process::exit(1);
+    }
+    println!("成功輸出優化拆句字幕：{out_path}");
+    println!("原字幕數: {} 句 -> 拆句優化後字幕數: {} 句", subs.len(), new_subs.len());
+    process::exit(0);
+}
+
+/// 處理 export-yt 子指令（匯出 UTF-8 無 BOM 之繁體中文 SRT 與 WebVTT）
+/// @outputs: 2
+fn handle_export_yt(args: &[String]) {
+    if args.len() < 4 {
+        eprintln!("❌ 錯誤: export-yt 需要 <in.srt> <out_prefix>");
+        process::exit(1);
+    }
+    let in_path = &args[2];
+    let prefix = &args[3];
+    let mut lang = "zh-TW";
+    let mut force = false;
+    let mut i = 4;
+    while i < args.len() {
+        if args[i] == "--lang" && i + 1 < args.len() {
+            lang = &args[i + 1];
+            i += 2;
+        } else if args[i] == "--force" {
+            force = true;
+            i += 1;
+        } else {
+            i += 1;
+        }
+    }
+    let Ok(content) = fs::read_to_string(in_path) else {
+        eprintln!("❌ 找不到輸入字幕檔: {in_path}");
+        process::exit(1);
+    };
+    let subs = parse_srt_content(&content);
+    if !force && subs.is_empty() {
+        eprintln!("❌ 錯誤: '{in_path}' 未解析出任何有效 SRT 字幕，拒絕匯出 YouTube 字幕");
+        process::exit(1);
+    }
+    let Some(rep) = audit_srt_cps(&subs, 120, 90) else {
+        process::exit(1);
+    };
+    let has_fail = rep.red > 0 || rep.inverted > 0 || rep.dummy_half_sec > 0 || rep.overlaps > 0 || rep.token_tears > 0;
+    if !force && has_fail {
+        eprintln!("❌ QA 門禁未通過 (red={}, overlaps={}, tears={})，拒絕匯出 YouTube 字幕", rep.red, rep.overlaps, rep.token_tears);
+        process::exit(1);
+    }
+    let tc_srt = normalize_utf8_no_bom(&content);
+    let tc_vtt = convert_srt_to_webvtt(&tc_srt, lang);
+    let srt_out = format!("{prefix}_繁體中文.srt");
+    let vtt_out = format!("{prefix}_繁體中文.vtt");
+    if fs::write(&srt_out, tc_srt).is_err() || fs::write(&vtt_out, tc_vtt).is_err() {
+        eprintln!("❌ 寫出 YouTube 字幕檔案失敗");
+        process::exit(1);
+    }
+    println!("✅ 已匯出 YouTube (UTF-8 無 BOM): {srt_out}");
+    println!("✅ 已匯出 YouTube WebVTT: {vtt_out}");
+    process::exit(0);
+}
+
+/// 處理 align-pipeline 子指令（前置審核 -> RSVP 拆句 -> 後置嚴格複審）
+/// @outputs: 2
+fn handle_align_pipeline(args: &[String]) {
+    if args.len() < 4 {
+        eprintln!("❌ 錯誤: align-pipeline 需要 <in.srt> <out.srt>");
+        process::exit(1);
+    }
+    let in_path = &args[2];
+    let out_path = &args[3];
+    let Ok(content) = fs::read_to_string(in_path) else {
+        eprintln!("❌ 無法讀取輸入 SRT '{in_path}'");
+        process::exit(1);
+    };
+    let subs = parse_srt_content(&content);
+    if subs.is_empty() {
+        eprintln!("❌ 錯誤: '{in_path}' 未解析出任何有效 SRT 字幕（Fail-Closed）");
+        process::exit(1);
+    }
+    let before = audit_srt_cps(&subs, 120, 90);
+    let Some(new_subs) = optimize_and_split_srt_entries(&subs, 75, 110, 850) else {
+        process::exit(1);
+    };
+    if fs::write(out_path, render_srt_entries(&new_subs, true)).is_err() {
+        eprintln!("❌ 寫出 '{out_path}' 失敗");
+        process::exit(1);
+    }
+    let Some(after) = audit_srt_cps(&new_subs, 120, 90) else {
+        process::exit(1);
+    };
+    if let Some(b) = before {
+        println!("總句數變化：{} -> {} | 紅色區：{} -> {} | 重疊：{} | 斷詞：{}", b.total, after.total, b.red, after.red, after.overlaps, after.token_tears);
+    }
+    let ok = after.red == 0 && after.inverted == 0 && after.dummy_half_sec == 0 && after.overlaps == 0 && after.token_tears == 0;
+    process::exit(if ok { 0 } else { 1 });
+}
+
+/// 從位元組切片指定引號位置解析 JSON 雙引號字串與結束索引
+/// @outputs: 2
+/// @domain: start_quote [0..10000000]
+fn parse_json_string_at(bytes: &[u8], start_quote: usize) -> Option<(String, usize)> {
+    if start_quote > 10_000_000 || start_quote >= bytes.len() || bytes[start_quote] != b'"' {
+        return None;
+    }
+    let mut i = start_quote + 1;
+    let mut out = Vec::new();
+    let mut esc = false;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if esc {
+            out.push(b);
+            esc = false;
+            i += 1;
+            continue;
+        }
+        if b == b'\\' {
+            esc = true;
+            i += 1;
+            continue;
+        }
+        if b == b'"' {
+            let s = String::from_utf8_lossy(&out).into_owned();
+            return Some((s, i + 1));
+        }
+        out.push(b);
+        i += 1;
+    }
+    None
+}
+
+/// 從 JSON 字串內以狀態機逐字掃描鍵名並擷取對應雙引號字串欄位（防字串內字面碰撞繞過）
+/// @outputs: 2
+fn extract_hook_path_field(json_str: &str, key: &str) -> Option<String> {
+    let bytes = json_str.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] != b'"' {
+            i += 1;
+            continue;
+        }
+        let Some((token, next_i)) = parse_json_string_at(bytes, i) else {
+            return None;
+        };
+        i = next_i;
+        if token != key {
+            continue;
+        }
+        let rest = json_str[i..].trim_start();
+        if !rest.starts_with(':') {
+            continue;
+        }
+        let val_part = rest[1..].trim_start();
+        let val_offset = json_str.len() - val_part.len();
+        if let Some((val, _)) = parse_json_string_at(bytes, val_offset) {
+            return Some(val);
+        }
+    }
+    None
+}
+
+/// 處理 hook-post-edit 子指令（原生 Rust PostToolUse Hook）
+/// @outputs: 2
+fn handle_hook_post_edit() {
+    let mut buf = String::new();
+    if std::io::stdin().read_to_string(&mut buf).is_err() || buf.trim().is_empty() {
+        process::exit(0);
+    }
+    let target = extract_hook_path_field(&buf, "file_path")
+        .or_else(|| extract_hook_path_field(&buf, "Path"))
+        .or_else(|| extract_hook_path_field(&buf, "TargetFile"));
+    let Some(path) = target else {
+        process::exit(0);
+    };
+    if !path.to_ascii_lowercase().ends_with(".srt") {
+        process::exit(0);
+    }
+    let Ok(content) = fs::read_to_string(&path) else {
+        process::exit(0);
+    };
+    let subs = parse_srt_content(&content);
+    if subs.is_empty() {
+        eprintln!("❌ subtitle-cps-and-vad-guard 擋下 ({path}): 未解析出任何有效 SRT 字幕（Fail-Closed）");
+        process::exit(2);
+    }
+    let Some(rep) = audit_srt_cps(&subs, 120, 90) else {
+        process::exit(0);
+    };
+    let bad = rep.red > 0 || rep.inverted > 0 || rep.dummy_half_sec > 0 || rep.overlaps > 0 || rep.token_tears > 0;
+    if bad {
+        eprintln!(
+            "❌ subtitle-cps-and-vad-guard 擋下 ({path}): red={}, dummy={}, inverted={}, overlaps={}, token_tears={}",
+            rep.red, rep.dummy_half_sec, rep.inverted, rep.overlaps, rep.token_tears
+        );
+        process::exit(2);
+    }
+    process::exit(0);
+}
+
 /// 主入口點
 /// @outputs: 2
 fn main() {
@@ -366,6 +627,10 @@ fn main() {
         "check-eng" => handle_check_eng(&args),
         "vad-qa" => handle_vad_qa(&args),
         "vad-raw-qa" => handle_vad_raw_qa(&args),
+        "rsvp-split" => handle_rsvp_split(&args),
+        "export-yt" => handle_export_yt(&args),
+        "align-pipeline" => handle_align_pipeline(&args),
+        "hook-post-edit" => handle_hook_post_edit(),
         "-h" | "--help" | "help" => print_usage(),
         other => {
             eprintln!("❌ 未知指令: {other}");

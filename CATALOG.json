@@ -3,7 +3,7 @@
   "repository": "https://github.com/mangala1728/rust-bricks",
   "standard": "09-contract-boundary",
   "zero_dependencies": true,
-  "total_functions": 1103,
+  "total_functions": 1112,
   "modules": [
     {
       "module": "agent_quota_fallback",
@@ -6503,7 +6503,7 @@
     {
       "module": "subtitle_qa_audit",
       "file": "src/subtitle_qa_audit.rs",
-      "functions_count": 9,
+      "functions_count": 12,
       "functions": [
         {
           "name": "parse_srt_timestamp_ms",
@@ -6526,6 +6526,11 @@
           "outputs": 1
         },
         {
+          "name": "detect_mid_word_tears",
+          "signature": "pub fn detect_mid_word_tears(subs: &[SrtEntry]) -> Vec<usize>",
+          "outputs": 1
+        },
+        {
           "name": "audit_srt_cps",
           "signature": "pub fn audit_srt_cps(",
           "outputs": 2
@@ -6541,14 +6546,68 @@
           "outputs": 1
         },
         {
+          "name": "parse_raw_vad_timestamps_json",
+          "signature": "pub fn parse_raw_vad_timestamps_json(json_str: &str) -> Vec<RawSpeechSpan>",
+          "outputs": 1
+        },
+        {
           "name": "evaluate_vad_boundaries",
           "signature": "pub fn evaluate_vad_boundaries(",
+          "outputs": 2
+        },
+        {
+          "name": "evaluate_raw_vad_consistency",
+          "signature": "pub fn evaluate_raw_vad_consistency(",
           "outputs": 2
         },
         {
           "name": "snap_subtitles_to_vad_boundaries",
           "signature": "pub fn snap_subtitles_to_vad_boundaries(",
           "outputs": 2
+        }
+      ]
+    },
+    {
+      "module": "subtitle_rsvp_splitter",
+      "file": "src/subtitle_rsvp_splitter.rs",
+      "functions_count": 4,
+      "functions": [
+        {
+          "name": "tokenize_atomic_units",
+          "signature": "pub fn tokenize_atomic_units(text: &str) -> Vec<String>",
+          "outputs": 1
+        },
+        {
+          "name": "split_text_into_rsvp_chunks",
+          "signature": "pub fn split_text_into_rsvp_chunks(text: &str, max_chars: usize) -> Option<Vec<String>>",
+          "outputs": 2
+        },
+        {
+          "name": "optimize_and_split_srt_entries",
+          "signature": "pub fn optimize_and_split_srt_entries(",
+          "outputs": 2
+        },
+        {
+          "name": "render_srt_entries",
+          "signature": "pub fn render_srt_entries(entries: &[SrtEntry], with_bom: bool) -> String",
+          "outputs": 1
+        }
+      ]
+    },
+    {
+      "module": "subtitle_vtt_export",
+      "file": "src/subtitle_vtt_export.rs",
+      "functions_count": 2,
+      "functions": [
+        {
+          "name": "normalize_utf8_no_bom",
+          "signature": "pub fn normalize_utf8_no_bom(text: &str) -> String",
+          "outputs": 1
+        },
+        {
+          "name": "convert_srt_to_webvtt",
+          "signature": "pub fn convert_srt_to_webvtt(srt_text: &str, lang_code: &str) -> String",
+          "outputs": 1
         }
       ]
     },

@@ -217,6 +217,8 @@ pub mod stat_gate_core;
 pub mod storage_block_geometry;
 pub mod subtitle_cps_vad;
 pub mod subtitle_qa_audit;
+pub mod subtitle_rsvp_splitter;
+pub mod subtitle_vtt_export;
 pub mod sys_bin_dispatch;
 pub mod sys_path;
 pub mod text_cleaner;
