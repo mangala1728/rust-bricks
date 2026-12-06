@@ -447,6 +447,7 @@ mod tests {
         let raw = r#"{"schema":"artcraft.mcmat.v1","fabric_ref":"canvas_12oz","base_color_rgb":[214,198,174],"roughness":0.86,"embroidery_thread":{"yarn_width_mm":0.40}}"#;
         let parsed = match parse_mcmat_json(raw) {
             Ok(v) => v,
+            // @safety-proof: unit test fail-fast on unexpected Err
             Err(e) => panic!("expected valid mcmat: {e}"),
         };
         assert_eq!(parsed.fabric_ref, "canvas_12oz");
@@ -462,6 +463,7 @@ mod tests {
         let hijack = r#"{"embroidery_thread":{"fabric_ref":"leather","base_color_rgb":[0,0,0],"roughness":0.10},"fabric_ref":"canvas","base_color_rgb":[214,198,174],"roughness":0.86}"#;
         let p_hijack = match parse_mcmat_json(hijack) {
             Ok(v) => v,
+            // @safety-proof: unit test fail-fast on unexpected Err
             Err(e) => panic!("expected valid top-level fields: {e}"),
         };
         assert_eq!(p_hijack.fabric_ref, "canvas");
@@ -491,6 +493,7 @@ mod tests {
         let pts = [(0, 0, false), (160, 900, false)];
         let svg = match build_stitch_decal_svg(&pts, 512, 48, 4) {
             Ok(s) => s,
+            // @safety-proof: unit test fail-fast on unexpected Err
             Err(e) => panic!("expected valid svg: {e}"),
         };
         assert!(svg.contains("stroke=\"#B8860B\""));
@@ -498,6 +501,7 @@ mod tests {
 
         let batch = match build_texturecraft_batch_json("a\"b.tcraft", "linen", [680, 573, 431], 860, None, None) {
             Ok(b) => b,
+            // @safety-proof: unit test fail-fast on unexpected Err
             Err(e) => panic!("expected valid batch: {e}"),
         };
         assert!(batch.contains("a\\\"b.tcraft"));
