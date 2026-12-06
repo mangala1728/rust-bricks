@@ -208,6 +208,7 @@ pub mod sensor_power_meter;
 pub mod sensor_ppg_spo2;
 pub mod sensor_skin_temp_ema;
 pub mod sensor_step_counter;
+pub mod sew_artcraft_render_plan;
 pub mod sew_craft_qa_forensic;
 pub mod spatial_physics;
 pub mod spc_msa_advanced;

@@ -3,7 +3,7 @@
   "repository": "https://github.com/mangala1728/rust-bricks",
   "standard": "09-contract-boundary",
   "zero_dependencies": true,
-  "total_functions": 1112,
+  "total_functions": 1119,
   "modules": [
     {
       "module": "agent_quota_fallback",
@@ -6111,6 +6111,48 @@
           "name": "sensor_step_detect_step",
           "signature": "pub fn sensor_step_detect_step(",
           "outputs": 3
+        }
+      ]
+    },
+    {
+      "module": "sew_artcraft_render_plan",
+      "file": "src/sew_artcraft_render_plan.rs",
+      "functions_count": 7,
+      "functions": [
+        {
+          "name": "map_fabric_ref_to_texturecraft",
+          "signature": "pub fn map_fabric_ref_to_texturecraft(fabric_ref: &str) -> &'static str",
+          "outputs": 6
+        },
+        {
+          "name": "srgb_channel_to_linear_milli",
+          "signature": "pub fn srgb_channel_to_linear_milli(channel: u8) -> u16",
+          "outputs": 3
+        },
+        {
+          "name": "validate_render_cli_params",
+          "signature": "pub fn validate_render_cli_params(samples: u32, bounces: u32, width_px: u32, height_px: u32) -> bool",
+          "outputs": 2
+        },
+        {
+          "name": "escape_json_str",
+          "signature": "pub fn escape_json_str(input: &str) -> String",
+          "outputs": 1
+        },
+        {
+          "name": "parse_mcmat_json",
+          "signature": "pub fn parse_mcmat_json(json_text: &str) -> Result<McmatSpec, &'static str>",
+          "outputs": 9
+        },
+        {
+          "name": "build_stitch_decal_svg",
+          "signature": "pub fn build_stitch_decal_svg(",
+          "outputs": 4
+        },
+        {
+          "name": "build_texturecraft_batch_json",
+          "signature": "pub fn build_texturecraft_batch_json(",
+          "outputs": 4
         }
       ]
     },

@@ -6,7 +6,7 @@ catalog_version: "1.0.0"
 repository: "https://github.com/mangala1728/rust-bricks"
 standard: "09-contract-boundary"
 zero_dependencies: true
-total_functions: 1112
+total_functions: 1119
 modules:
   - module: "agent_quota_fallback"
     file: "src/agent_quota_fallback.rs"
@@ -5909,6 +5909,45 @@ modules:
         outputs: 3
         domains:
           alpha: "[0.0..=1.0], threshold_delta [0.0..=∞], state [0..=1]"
+  - module: "sew_artcraft_render_plan"
+    file: "src/sew_artcraft_render_plan.rs"
+    functions_count: 7
+    architecture_map:
+    functions:
+      - name: "map_fabric_ref_to_texturecraft"
+        signature: "pub fn map_fabric_ref_to_texturecraft(fabric_ref: &str) -> &'static str"
+        outputs: 6
+      - name: "srgb_channel_to_linear_milli"
+        signature: "pub fn srgb_channel_to_linear_milli(channel: u8) -> u16"
+        outputs: 3
+        domains:
+          channel: "[0..255]"
+      - name: "validate_render_cli_params"
+        signature: "pub fn validate_render_cli_params(samples: u32, bounces: u32, width_px: u32, height_px: u32) -> bool"
+        outputs: 2
+        domains:
+          samples: "[1..4096]"
+          bounces: "[1..16]"
+          width_px: "[64..4096]"
+          height_px: "[64..4096]"
+      - name: "escape_json_str"
+        signature: "pub fn escape_json_str(input: &str) -> String"
+        outputs: 1
+      - name: "parse_mcmat_json"
+        signature: "pub fn parse_mcmat_json(json_text: &str) -> Result<McmatSpec, &'static str>"
+        outputs: 9
+      - name: "build_stitch_decal_svg"
+        signature: "pub fn build_stitch_decal_svg("
+        outputs: 4
+        domains:
+          size_px: "[64..2048]"
+          pad_px: "[0..512]"
+          yarn_width_01mm: "[1..50]"
+      - name: "build_texturecraft_batch_json"
+        signature: "pub fn build_texturecraft_batch_json("
+        outputs: 4
+        domains:
+          roughness_milli: "[0..1000]"
   - module: "sew_craft_qa_forensic"
     file: "src/sew_craft_qa_forensic.rs"
     functions_count: 7
