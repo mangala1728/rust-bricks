@@ -142,6 +142,7 @@ pub mod guard;
 pub mod instrument_industrial;
 pub mod instrument_lxi_hislip;
 pub mod instrument_scpi_vna;
+pub mod interp_waitk_lag_scheduler;
 pub mod iot_wire_protocol;
 pub mod iso7816_smartcard;
 pub mod j1939_pgn_parser;
