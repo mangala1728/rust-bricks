@@ -139,6 +139,7 @@ pub mod geo_spatial_projection;
 pub mod geo_vincenty_inverse;
 pub mod gnss_nmea_geodesy;
 pub mod guard;
+pub mod ime_bopomofo_syllable_pack;
 pub mod instrument_industrial;
 pub mod instrument_lxi_hislip;
 pub mod instrument_scpi_vna;
