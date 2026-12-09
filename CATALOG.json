@@ -3,7 +3,7 @@
   "repository": "https://github.com/mangala1728/rust-bricks",
   "standard": "09-contract-boundary",
   "zero_dependencies": true,
-  "total_functions": 1119,
+  "total_functions": 1122,
   "modules": [
     {
       "module": "agent_quota_fallback",
@@ -3890,6 +3890,28 @@
           "name": "gnss_carrier_phase_cycle_slip_detector",
           "signature": "pub fn gnss_carrier_phase_cycle_slip_detector(",
           "outputs": 1
+        }
+      ]
+    },
+    {
+      "module": "ime_bopomofo_syllable_pack",
+      "file": "src/ime_bopomofo_syllable_pack.rs",
+      "functions_count": 3,
+      "functions": [
+        {
+          "name": "bopomofo_pack",
+          "signature": "pub fn bopomofo_pack(initial: u8, medial: u8, final_rhyme: u8, tone: u8) -> Option<u16>",
+          "outputs": 2
+        },
+        {
+          "name": "bopomofo_unpack",
+          "signature": "pub fn bopomofo_unpack(packed: u16) -> Option<(u8, u8, u8, u8)>",
+          "outputs": 2
+        },
+        {
+          "name": "bopomofo_apply_key",
+          "signature": "pub fn bopomofo_apply_key(current_packed: u16, slot_kind: u8, value: u8) -> Option<u16>",
+          "outputs": 2
         }
       ]
     },

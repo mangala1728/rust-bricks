@@ -6,7 +6,7 @@ catalog_version: "1.0.0"
 repository: "https://github.com/mangala1728/rust-bricks"
 standard: "09-contract-boundary"
 zero_dependencies: true
-total_functions: 1119
+total_functions: 1122
 modules:
   - module: "agent_quota_fallback"
     file: "src/agent_quota_fallback.rs"
@@ -3755,6 +3755,36 @@ modules:
         domains:
           dt_s: "[0.001, 10.0]"
           threshold_cycles: "[0.1, 100.0]"
+  - module: "ime_bopomofo_syllable_pack"
+    file: "src/ime_bopomofo_syllable_pack.rs"
+    functions_count: 3
+    architecture_map:
+      - "Role: 0‑14 bit encoder/decoder for Taiwanese New Bopomofo syllables."
+      - "Inputs: initial (0..21), medial (0..3), final_rhyme (0..13), tone (0..5),"
+      - "packed (0..16383), slot_kind (0..3), value (0..21)."
+      - "Outputs: packed u16, tuple (u8,u8,u8,u8), updated packed u16."
+      - "Invariants: packed never exceeds 0x3FFF; each field stays within its domain."
+    functions:
+      - name: "bopomofo_pack"
+        signature: "pub fn bopomofo_pack(initial: u8, medial: u8, final_rhyme: u8, tone: u8) -> Option<u16>"
+        outputs: 2
+        domains:
+          initial: "[0..21]"
+          medial: "[0..3]"
+          final_rhyme: "[0..13]"
+          tone: "[0..5]"
+      - name: "bopomofo_unpack"
+        signature: "pub fn bopomofo_unpack(packed: u16) -> Option<(u8, u8, u8, u8)>"
+        outputs: 2
+        domains:
+          packed: "[0..16383]"
+      - name: "bopomofo_apply_key"
+        signature: "pub fn bopomofo_apply_key(current_packed: u16, slot_kind: u8, value: u8) -> Option<u16>"
+        outputs: 2
+        domains:
+          current_packed: "[0..16383]"
+          slot_kind: "[0..3]"
+          value: "[0..21]"
   - module: "instrument_industrial"
     file: "src/instrument_industrial.rs"
     functions_count: 10
