@@ -47,6 +47,9 @@ sew_embroidery_analyze(&[(10, 0, true), (0, 15, false)], 500, 500, 20) == Some((
 sew_embroidery_analyze(&[(300, 0, false), (201, 0, false)], 500, 500, 20) == Some((2, 0, 501, false))
 // 負向繡框邊界剛好貼齊：(-500, -500) -> 距離 isqrt(500000) = 707，仍在框內
 sew_embroidery_analyze(&[(-500, -500, false)], 500, 500, 20) == Some((1, 0, 707, true))
+// 貼邊上下界測試：hoop=50, trim=5 與 hoop=2000, trim=500
+sew_embroidery_analyze(&[(50, 50, true)], 50, 50, 5) == Some((1, 1, 0, true))
+sew_embroidery_analyze(&[(300, 400, true)], 2000, 2000, 500) == Some((1, 1, 0, true))
 // 非法邊界拒絕
 sew_embroidery_analyze(&[], 49, 500, 20).is_none()
 sew_embroidery_analyze(&[], 500, 2001, 20).is_none()

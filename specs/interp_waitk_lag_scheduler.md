@@ -53,6 +53,9 @@ interp_schedule_action(2, 5, 1000, 4000, 3000, 1) == Some((2, 3000))
 interp_schedule_action(2, 5, 1000, 2200, 3000, 1) == Some((1, 1200))
 // 未超時且詞數達到 wait_k：5 >= 5, punct=0, lag=1500 -> FLUSH_CLAUSE (1, 1500)
 interp_schedule_action(5, 5, 1000, 2500, 3000, 0) == Some((1, 1500))
+// 貼邊上下界測試：wait_k=1, max_lag_ms=200 與 buffered_tokens=500, wait_k=50, max_lag_ms=30000
+interp_schedule_action(1, 1, 1000, 1100, 200, 0) == Some((1, 100))
+interp_schedule_action(500, 50, 0, 29_999, 30_000, 0) == Some((1, 29_999))
 // 非法邊界拒絕：時間倒流、wait_k=0、max_lag 超界、punct=2
 interp_schedule_action(2, 5, 2000, 1500, 3000, 0).is_none()
 interp_schedule_action(2, 0, 1000, 1500, 3000, 0).is_none()

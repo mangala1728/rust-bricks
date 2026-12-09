@@ -48,6 +48,11 @@ sanskrit_classify_pada_meter(8) == Some(2)
 sanskrit_classify_pada_meter(11) == Some(3)
 sanskrit_classify_pada_meter(12) == Some(4)
 sanskrit_classify_pada_meter(14) == Some(0)
+// 貼邊上下界測試：max_len=1, 4096；syllable_count=1, 64
+sanskrit_count_syllables("a", 1) == Some(1)
+sanskrit_count_syllables("a", 4096) == Some(1)
+sanskrit_classify_pada_meter(1) == Some(0)
+sanskrit_classify_pada_meter(64) == Some(0)
 // 非法邊界拒絕
 sanskrit_count_syllables("", 256).is_none()
 sanskrit_count_syllables("kṛṣṇa", 0).is_none()

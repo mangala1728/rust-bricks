@@ -58,6 +58,11 @@ let s3 = bopomofo_apply_key(s2, 1, 2).unwrap();
 bopomofo_apply_key(s3, 3, 4) == Some(796)
 // 覆寫同槽：把聲調 4 改為輕聲 5 -> 796 - 4 + 5 = 797
 bopomofo_apply_key(796, 3, 5) == Some(797)
+// 精確貼邊上界測試：initial=21 (10752), medial=3 (384), final=13 (104), tone=5 -> 11245
+bopomofo_pack(21, 3, 13, 5) == Some(11_245)
+bopomofo_unpack(11_245) == Some((21, 3, 13, 5))
+bopomofo_apply_key(11_245, 0, 21) == Some(11_245)
+bopomofo_apply_key(0, 3, 5) == Some(5)
 // 非法邊界拒絕
 bopomofo_pack(22, 0, 0, 0).is_none()
 bopomofo_pack(0, 4, 0, 0).is_none()

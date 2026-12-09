@@ -61,6 +61,11 @@ dit_align_resolution_floor(1920, 1080, 32) == Some((1920, 1056))
 // 多鏡重疊切分：總 250 格，每段 97 格，重疊 17 格 (step=80) -> 1 + ceil((250-97)/80) = 1 + ceil(153/80) = 3 段
 dit_plan_shot_chunks(250, 97, 17) == Some(3)
 dit_plan_shot_chunks(97, 97, 17) == Some(1)
+// 貼邊上下界測試：requested_frames=10000 (stride=16), width/height=64..4096, align=8..128, total=1, chunk=9
+dit_align_frames_ceil(10_000, 16) == Some(10_001)
+dit_align_resolution_floor(64, 4096, 8) == Some((64, 4096))
+dit_align_resolution_floor(4096, 128, 128) == Some((4096, 128))
+dit_plan_shot_chunks(1, 9, 0) == Some(1)
 // 非法邊界拒絕
 dit_align_frames_ceil(0, 8).is_none()
 dit_align_frames_ceil(24, 6).is_none()
