@@ -149,6 +149,7 @@ pub mod json_repair;
 pub mod kit_hook_policy;
 pub mod log_lifecycle_dag;
 pub mod math_chebyshev_poly;
+pub mod math_cholesky_2x2;
 pub mod math_cubic_spline;
 pub mod math_golden_section;
 pub mod math_newton_raphson_1d;
