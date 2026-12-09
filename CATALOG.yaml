@@ -6,7 +6,7 @@ catalog_version: "1.0.0"
 repository: "https://github.com/mangala1728/rust-bricks"
 standard: "09-contract-boundary"
 zero_dependencies: true
-total_functions: 1119
+total_functions: 1120
 modules:
   - module: "agent_quota_fallback"
     file: "src/agent_quota_fallback.rs"
@@ -3888,6 +3888,39 @@ modules:
         outputs: 2
         domains:
           sample_rate: "[1.0..10000000000.0]"
+  - module: "interp_waitk_lag_scheduler"
+    file: "src/interp_waitk_lag_scheduler.rs"
+    functions_count: 1
+    architecture_map:
+      - "Role: Scheduler – decides the next action for a streaming ASR buffer."
+      - "Inputs:"
+      - "- buffered_tokens: u16   // number of tokens currently buffered (0..500)"
+      - "- wait_k: u16           // wait‑k parameter (1..50)"
+      - "- oldest_token_ms: u32  // timestamp of the oldest buffered token (0..86_400_000)"
+      - "- now_ms: u32           // current timestamp (0..86_400_000)"
+      - "- max_lag_ms: u32       // maximum allowed EVS lag (200..30_000)"
+      - "- has_clause_punct: u8 // 1 if a clause‑ending punctuation was detected, else 0 (0..1)"
+      - "Outputs:"
+      - "- action_code: u8       // 0 = HOLD, 1 = FLUSH_CLAUSE, 2 = FORCE_FLUSH"
+      - "- evs_lag_ms: u32       // current EVS lag in milliseconds"
+      - "Invariants:"
+      - "- evs_lag_ms = now_ms - oldest_token_ms (or 0 when buffer empty)"
+      - "- Priority (Iron Law 11):"
+      - "1. Empty buffer → HOLD"
+      - "2. evs_lag_ms ≥ max_lag_ms → FORCE_FLUSH"
+      - "3. clause punctuation OR buffered_tokens ≥ wait_k → FLUSH_CLAUSE"
+      - "4. otherwise → HOLD"
+    functions:
+      - name: "interp_schedule_action"
+        signature: "pub fn interp_schedule_action("
+        outputs: 2
+        domains:
+          buffered_tokens: "[0..500]"
+          wait_k: "[1..50]"
+          oldest_token_ms: "[0..86400000]"
+          now_ms: "[0..86400000]"
+          max_lag_ms: "[200..30000]"
+          has_clause_punct: "[0..1]"
   - module: "iot_wire_protocol"
     file: "src/iot_wire_protocol.rs"
     functions_count: 10

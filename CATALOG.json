@@ -3,7 +3,7 @@
   "repository": "https://github.com/mangala1728/rust-bricks",
   "standard": "09-contract-boundary",
   "zero_dependencies": true,
-  "total_functions": 1119,
+  "total_functions": 1120,
   "modules": [
     {
       "module": "agent_quota_fallback",
@@ -4045,6 +4045,18 @@
         {
           "name": "oscilloscope_calc_frequency_hz",
           "signature": "pub fn oscilloscope_calc_frequency_hz(",
+          "outputs": 2
+        }
+      ]
+    },
+    {
+      "module": "interp_waitk_lag_scheduler",
+      "file": "src/interp_waitk_lag_scheduler.rs",
+      "functions_count": 1,
+      "functions": [
+        {
+          "name": "interp_schedule_action",
+          "signature": "pub fn interp_schedule_action(",
           "outputs": 2
         }
       ]
