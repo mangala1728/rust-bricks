@@ -1,6 +1,6 @@
 {
   "schema": "agy-arbitration-receipt-v1",
-  "model": "kev-4b",
+  "model": "cloud:openai/gpt-oss-120b",
   "verdict": "PASS",
-  "diff_sha256": "bbffd95109d14f0a6d937384bc4cd36803088942336314c849d0713ce3caecb9"
+  "diff_sha256": "d95708d1485afccf39c3541589e6d79772fbcd9d418690233abea5cdc3bb208c"
 }

@@ -3,7 +3,7 @@
   "repository": "https://github.com/mangala1728/rust-bricks",
   "standard": "09-contract-boundary",
   "zero_dependencies": true,
-  "total_functions": 1119,
+  "total_functions": 1120,
   "modules": [
     {
       "module": "agent_quota_fallback",
@@ -4270,6 +4270,18 @@
           "name": "math_chebyshev_clenshaw",
           "signature": "pub fn math_chebyshev_clenshaw(coeffs: &[f64], x: f64) -> Option<f64>",
           "outputs": 1
+        }
+      ]
+    },
+    {
+      "module": "math_cholesky_2x2",
+      "file": "src/math_cholesky_2x2.rs",
+      "functions_count": 1,
+      "functions": [
+        {
+          "name": "math_cholesky_decompose_2x2",
+          "signature": "pub fn math_cholesky_decompose_2x2(",
+          "outputs": 3
         }
       ]
     },
