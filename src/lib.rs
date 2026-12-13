@@ -151,6 +151,7 @@ pub mod log_lifecycle_dag;
 pub mod math_chebyshev_poly;
 pub mod math_cubic_spline;
 pub mod math_golden_section;
+pub mod math_linear_regression_ols;
 pub mod math_newton_raphson_1d;
 pub mod math_rk4_ode;
 pub mod math_secant_method;
