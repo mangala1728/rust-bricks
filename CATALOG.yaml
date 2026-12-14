@@ -6,7 +6,7 @@ catalog_version: "1.0.0"
 repository: "https://github.com/mangala1728/rust-bricks"
 standard: "09-contract-boundary"
 zero_dependencies: true
-total_functions: 1119
+total_functions: 1165
 modules:
   - module: "agent_quota_fallback"
     file: "src/agent_quota_fallback.rs"
@@ -826,6 +826,31 @@ modules:
         outputs: 1
         domains:
           sample: "[-32768.0, 32767.0]"
+  - module: "audio_tuning_dsp"
+    file: "src/audio_tuning_dsp.rs"
+    functions_count: 4
+    architecture_map:
+    functions:
+      - name: "compute_tuning_cents"
+        signature: "pub fn compute_tuning_cents(base_hz: f64, target_hz: f64) -> Option<f64>"
+        outputs: 1
+        domains:
+          base_hz: "[20.0..20000.0]"
+          target_hz: "[20.0..20000.0]"
+      - name: "cents_to_pitch_ratio"
+        signature: "pub fn cents_to_pitch_ratio(cents: f64) -> Option<f64>"
+        outputs: 1
+        domains:
+          cents: "[-1200.0..1200.0]"
+      - name: "check_audio_loudness"
+        signature: "pub fn check_audio_loudness(lufs: f64, true_peak_db: f64) -> &'static str"
+        outputs: 1
+        domains:
+          lufs: "[-70.0..0.0]"
+          true_peak_db: "[-70.0..6.0]"
+      - name: "select_asr_route"
+        signature: "pub fn select_asr_route(domain: &str) -> Option<(&'static str, &'static str, &'static str)>"
+        outputs: 1
   - module: "audio_vad"
     file: "src/audio_vad.rs"
     functions_count: 3
@@ -6638,6 +6663,241 @@ modules:
         outputs: 3
         domains:
           total: "[0..180]"
+  - module: "video_asset_vault"
+    file: "src/video_asset_vault.rs"
+    functions_count: 3
+    architecture_map:
+    functions:
+      - name: "is_valid_entity_key"
+        signature: "pub fn is_valid_entity_key(key: &str) -> bool"
+        outputs: 1
+      - name: "split_prose_into_beats"
+        signature: "pub fn split_prose_into_beats(prose: &str, max_beats: usize) -> Result<Vec<String>, String>"
+        outputs: 1
+        domains:
+          max_beats: "[1..32]"
+      - name: "suggest_camera_for_beat"
+        signature: "pub fn suggest_camera_for_beat("
+        outputs: 2
+        domains:
+          beat_index: "[0..31]"
+          total_beats: "[1..32]"
+  - module: "video_exam_distiller"
+    file: "src/video_exam_distiller.rs"
+    functions_count: 4
+    architecture_map:
+    functions:
+      - name: "evaluate_gradient_leap"
+        signature: "pub fn evaluate_gradient_leap(prev_fty: f64, curr_fty: f64, min_delta: f64) -> Result<(f64, bool), String>"
+        outputs: 2
+        domains:
+          prev_fty: "[0.0..1.0]"
+          curr_fty: "[0.0..1.0]"
+          min_delta: "[0.05..1.0]"
+      - name: "route_distillation_target"
+        signature: "pub fn route_distillation_target(is_mechanical: bool, is_single_term: bool, fits_existing_skill: bool) -> &'static str"
+        outputs: 1
+      - name: "detect_zero_gradient_wall"
+        signature: "pub fn detect_zero_gradient_wall(recent_passes: usize, recent_total: usize, consecutive_rounds: usize) -> Result<bool, String>"
+        outputs: 1
+        domains:
+          recent_passes: "[0..1000]"
+          recent_total: "[1..1000]"
+          consecutive_rounds: "[0..1000]"
+      - name: "evaluate_weight_decay"
+        signature: "pub fn evaluate_weight_decay(baseline_pass: bool, without_skill_pass: bool) -> &'static str"
+        outputs: 1
+  - module: "video_jinyiwei_spc"
+    file: "src/video_jinyiwei_spc.rs"
+    functions_count: 6
+    architecture_map:
+    functions:
+      - name: "wilson_ci_95"
+        signature: "pub fn wilson_ci_95(passes: u64, total: u64) -> Option<(f64, f64)>"
+        outputs: 1
+        domains:
+          passes: "[0..1000000000]"
+          total: "[1..1000000000]"
+      - name: "percentile_sorted"
+        signature: "pub fn percentile_sorted(sorted: &[f64], pct: f64) -> Option<f64>"
+        outputs: 1
+        domains:
+          pct: "[0.0..1.0]"
+      - name: "compute_rtf"
+        signature: "pub fn compute_rtf(elapsed_s: f64, duration_s: f64) -> Option<f64>"
+        outputs: 1
+        domains:
+          elapsed_s: "[0.0..86400.0]"
+          duration_s: "[0.01..86400.0]"
+      - name: "is_valid_lifecycle_transition"
+        signature: "pub fn is_valid_lifecycle_transition(from: &str, to: &str) -> bool"
+        outputs: 1
+      - name: "is_8d_report_filled"
+        signature: "pub fn is_8d_report_filled(report_md: &str) -> bool"
+        outputs: 1
+      - name: "classify_entity_signals"
+        signature: "pub fn classify_entity_signals("
+        outputs: 1
+        domains:
+          distinct_prompts: "[0..1000000]"
+          total_runs: "[1..1000000000]"
+          pass_runs: "[0..1000000000]"
+  - module: "video_msa_runner"
+    file: "src/video_msa_runner.rs"
+    functions_count: 2
+    architecture_map:
+    functions:
+      - name: "evaluate_vector_outcomes"
+        signature: "pub fn evaluate_vector_outcomes(expected_pass: bool, outcomes: &[bool]) -> Result<(bool, bool), String>"
+        outputs: 2
+      - name: "compute_msa_metrics"
+        signature: "pub fn compute_msa_metrics("
+        outputs: 4
+        domains:
+          tp: "[0..10000]"
+          tn: "[0..10000]"
+          fp: "[0..10000]"
+          fn_cnt: "[0..10000]"
+          repeat_matches: "[0..10000]"
+          total_vectors: "[1..10000]"
+  - module: "video_mvp_ladder"
+    file: "src/video_mvp_ladder.rs"
+    functions_count: 3
+    architecture_map:
+    functions:
+      - name: "can_bypass_l2_skeleton"
+        signature: "pub fn can_bypass_l2_skeleton("
+        outputs: 1
+        domains:
+          historical_samples: "[0..100000]"
+          fty_passes: "[0..100000]"
+      - name: "next_ladder_stage"
+        signature: "pub fn next_ladder_stage("
+        outputs: 1
+        domains:
+          current_level: "[0..4]"
+      - name: "classify_asset_tier"
+        signature: "pub fn classify_asset_tier("
+        outputs: 1
+        domains:
+          shot_count: "[0..10000]"
+          total_sec: "[0.0..86400.0]"
+          sequel_weight: "[0.5..10.0]"
+  - module: "video_optical_cpk"
+    file: "src/video_optical_cpk.rs"
+    functions_count: 4
+    architecture_map:
+    functions:
+      - name: "compute_bidirectional_cpk"
+        signature: "pub fn compute_bidirectional_cpk(mean: f64, std: f64, lsl: f64, usl: f64) -> Option<f64>"
+        outputs: 1
+        domains:
+          mean: "[0.0..2e6]"
+          std: "[1e-6..1e6]"
+          lsl: "[0.0..2e6]"
+          usl: "[0.0..2e6]"
+      - name: "build_optical_band"
+        signature: "pub fn build_optical_band(samples: &[f64], k_sigma: f64) -> Option<(f64, f64)>"
+        outputs: 1
+        domains:
+          k_sigma: "[0.5..6.0]"
+      - name: "classify_optical_state"
+        signature: "pub fn classify_optical_state(val: f64, lsl: f64, usl: f64, is_stylized: bool) -> &'static str"
+        outputs: 1
+        domains:
+          val: "[0.0..2e6]"
+          lsl: "[0.0..2e6]"
+          usl: "[0.0..2e6]"
+      - name: "decide_degloss_action"
+        signature: "pub fn decide_degloss_action(state: &str, pass_count: u32) -> &'static str"
+        outputs: 1
+        domains:
+          pass_count: "[0..10]"
+  - module: "video_p05_blackboard"
+    file: "src/video_p05_blackboard.rs"
+    functions_count: 7
+    architecture_map:
+    functions:
+      - name: "is_valid_board_id"
+        signature: "pub fn is_valid_board_id(s: &str) -> bool"
+        outputs: 1
+      - name: "is_valid_shot_id"
+        signature: "pub fn is_valid_shot_id(s: &str) -> bool"
+        outputs: 1
+      - name: "is_valid_clip_id"
+        signature: "pub fn is_valid_clip_id(s: &str) -> bool"
+        outputs: 1
+      - name: "check_blackboard_continuity"
+        signature: "pub fn check_blackboard_continuity("
+        outputs: 1
+      - name: "check_climax_camera_hook"
+        signature: "pub fn check_climax_camera_hook("
+        outputs: 2
+      - name: "parse_http_request_line"
+        signature: "pub fn parse_http_request_line(line: &str) -> Option<(&str, &str)>"
+        outputs: 1
+      - name: "parse_evidence_rel_path"
+        signature: "pub fn parse_evidence_rel_path(url_path: &str) -> Option<(&str, &str)>"
+        outputs: 1
+  - module: "video_pipeline_graph"
+    file: "src/video_pipeline_graph.rs"
+    functions_count: 8
+    architecture_map:
+    functions:
+      - name: "detect_loader_kind"
+        signature: "pub fn detect_loader_kind(filename: &str) -> &'static str"
+        outputs: 1
+      - name: "is_valid_frame_count"
+        signature: "pub fn is_valid_frame_count(engine: &str, frames: i64) -> bool"
+        outputs: 1
+        domains:
+          frames: "[1..3600]"
+      - name: "is_clip_policy_compliant"
+        signature: "pub fn is_clip_policy_compliant("
+        outputs: 1
+      - name: "resolve_sakuga_tag_alias"
+        signature: "pub fn resolve_sakuga_tag_alias(raw_tag: &str) -> &str"
+        outputs: 1
+      - name: "parse_ffprobe_fps_ratio"
+        signature: "pub fn parse_ffprobe_fps_ratio(rate_str: &str) -> Option<f64>"
+        outputs: 1
+      - name: "is_canonical_clip_id"
+        signature: "pub fn is_canonical_clip_id(s: &str) -> bool"
+        outputs: 1
+      - name: "extract_clip_seq"
+        signature: "pub fn extract_clip_seq(stem: &str) -> Option<u32>"
+        outputs: 1
+      - name: "normalize_clip_tags"
+        signature: "pub fn normalize_clip_tags("
+        outputs: 1
+        domains:
+          width: "[1..16384]"
+          height: "[1..16384]"
+  - module: "video_roundtrip_dtw"
+    file: "src/video_roundtrip_dtw.rs"
+    functions_count: 5
+    architecture_map:
+    functions:
+      - name: "dtw_distance_2d"
+        signature: "pub fn dtw_distance_2d(seq_a: &[[f64; 2]], seq_b: &[[f64; 2]]) -> Option<f64>"
+        outputs: 1
+      - name: "dtw_distance_nd"
+        signature: "pub fn dtw_distance_nd(seq_a: &[Vec<f64>], seq_b: &[Vec<f64>], dim: usize) -> Option<f64>"
+        outputs: 1
+        domains:
+          dim: "[1..64]"
+      - name: "compute_peak_velocity_time"
+        signature: "pub fn compute_peak_velocity_time(times_s: &[f64], joint_norms: &[Vec<[f64; 2]>]) -> Option<f64>"
+        outputs: 1
+      - name: "compute_framing_scale_ratio"
+        signature: "pub fn compute_framing_scale_ratio(gt_mean_h: f64, blind_mean_h: f64) -> Option<f64>"
+        outputs: 1
+        domains:
+          gt_mean_h: "[0.001..10.0]"
+          blind_mean_h: "[0.001..10.0]"
+      - name: "scan_banned_abstract_tokens"
+        signature: "pub fn scan_banned_abstract_tokens(text: &str) -> Vec<&'static str>"
+        outputs: 1
   - module: "vision_camera_calibration_pnp"
     file: "src/vision_camera_calibration_pnp.rs"
     functions_count: 10
