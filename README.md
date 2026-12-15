@@ -274,3 +274,20 @@ cargo run -- wish list
 ## 八、實測效能與硬體邊界基準報告（Benchmarks）
 - **跨專案 `/py2rs` 效能、容量、記憶體與 Android 實機對照**：[`docs/PY2RS-PERFORMANCE-AND-SIZE-BENCHMARK.md`](docs/PY2RS-PERFORMANCE-AND-SIZE-BENCHMARK.md)（桌機 4.8×–30.4× 加速、Commit 省 10×–23×、`[profile.release]` 二進位瘦身 -33.1%、`SM-S9470` ARM64 實機 45ms DSP）。
 - **本地邊緣決策模型（RTX 3050 4GB VRAM / GGUF）基準**：[`docs/LOCAL-DECISION-MODEL-BENCHMARK.md`](docs/LOCAL-DECISION-MODEL-BENCHMARK.md)。
+
+
+---
+
+## 九、真實戰果案例簿（CASE-01 ～ CASE-03）
+
+本倉庫結合 [`docs/CLOUD-FARMER-ATTEMPT-TREE.md`](docs/CLOUD-FARMER-ATTEMPT-TREE.md)（二振出局＋失敗嘗試樹）、[`src/cloud_farmer.rs`](src/cloud_farmer.rs)（純 Rust 自動農夫與反退化突變閘門）及工作流綠燈紅隊機制，已累積多起可查證的實戰破局紀錄：
+
+| 案例編號 | 模組與存證 Commit | 觸發機制 | 若只有常用 Skill／主流常規作法會發生什麼事 |
+|---|---|---|---|
+| **`CASE-01`** | `math_cholesky_2x2`<br>(`9f18e19` $\to$ `c8d53de` $\to$ `450b2b8`) | 二振出局＋失敗嘗試樹 (`attempt/*` + `## Dead-End`)＋ `R09-3` 剛性守衛 | 在單一長對話盲目微調同一寫法撞牆、撐爆上下文，最後繞過 lint 或停擺等人類救火。 |
+| **`CASE-02`** | `ime_bopomofo_syllable_pack`<br>(`8fef1f4` / `18c3201` / `80a0ac2` $\to$ `15226a0` $\to$ `6a0dd2c`) | 反退化合成突變閘門 (`SURVIVED` 攔截)＋ 不可篡改 ` ```golden ` 向量＋ 三輪升級鎖定 | 測試全綠即誤判過關，將缺乏邊界鑑別力的假綠燈測試當成成品入庫。 |
+| **`CASE-03`** | `sys_bin_dispatch`<br>(`14a0ec1` 與 `coding-workflow-Antigravity` `5944fc2`, `f544114`) | 綠燈紅隊 (`wildcard-kid` 防錨定盲打)＋ 串行雙審 (`contract-auditor` $\to$ `poteto-arbiter`)＋ 彈殼入庫 | 自測與同源 Review 綠燈後直接合併，放任 Windows `\\?\` UNC 路徑損毀、控制字元與非法 `subcommand` 靜默降級等邊界洞流進 `main`。 |
+
+- **`CASE-01`（`math_cholesky_2x2`，2026-12-09～12-11）**：`openai/gpt-oss-120b` 連續兩輪因單行早退 `if ... { return None; }` 觸發 `R09-3` 巢狀深度 4～7 $> 2$（第 2 輪觸發二振出局），死路留存於 `attempt/20261209-*` 與 `attempt/20261210-*`；第 3 輪（`450b2b8`）農夫自動帶入 `## Dead-End` 提示後，自主改寫為 `.contains(&x)` 合併守衛與多行早退區塊，零人類介入一次通過 `5/5` 黃金向量與 `cargo run -- guard`。
+- **`CASE-02`（`ime_bopomofo_syllable_pack`，2026-12-06～12-09）**：測試全綠卻被合成突變閘門（`SURVIVED`）連攔三輪，進而逼出規格書缺少 `min`/`max` 邊界黃金向量的真缺陷；於 `15226a0` 補齊規格邊界向量後，農夫於 `6a0dd2c` 以 `18/18` 黃金向量一次達標。
+- **`CASE-03`（`sys_bin_dispatch`，2026-12-03）**：在 MSA 盲測 100% 通過後仍強制啟動 `wildcard-kid` 盲打與 `contract-auditor` $\to$ `poteto-arbiter` 串行雙審，及時補齊 Windows `\\?\` / UNC 保留、控制字元與 `.. ` 過濾、非法 `subcommand` Fail-Closed 等缺陷，並將攻擊輸入升格為 `redteam_promoted_unc_control_chars_and_invalid_subcommand_fail_closed` 永久測試。
