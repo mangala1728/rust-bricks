@@ -2,7 +2,7 @@
 
 [![Zero Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen.svg)](#)
 [![09 Contract Compliant](https://img.shields.io/badge/09--contract-100%25-blue.svg)](#)
-[![Pure Bricks](https://img.shields.io/badge/bricks-1194_pure_functions-purple.svg)](#)
+[![Pure Bricks](https://img.shields.io/badge/bricks-1219_pure_functions-purple.svg)](#)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#)
 
 > **「不求快開發，一切以狀態可窮舉、邊界可靜態驗證、出事 3 分鐘內定位為最高原則。」**  
@@ -139,6 +139,11 @@
 | [`stat_pipeline_policy`](src/stat_pipeline_policy.rs) | 統計兩關管線反錨定與時序不變量積木：100% safe Rust 全深度疊代剝除 `mech_pass` / `mech_verdict` / `policy_verdict`、單一 JSON 物件完整性檢查、機械先於模型時序驗證 (`t_sem_ns > t_mech_ns`) | `agy-kit gov-stat-gate` 原生管線、防止語意裁判受機械 PASS 標籤錨定 |
 | [`gate_legacy_policy`](src/gate_legacy_policy.rs) | 舊版篩檢關卡純策略積木：考券歷史洩漏偵測、語意版本號解析與比較、AI/機器人作者退路字詞比對、`DECISIONS` 括號外目標解析與 R13-9 非對稱安全欄位檢核 | `agy-kit gate-exam-leak` / `gate-env` / `gate-human-commit` / `gate-decisions-status` / `gate-safety` 原生關卡 |
 | [`gate_text_audit`](src/gate_text_audit.rs) | 規範文字與懸案結構稽核積木：條文／法典去標點正規化、粗體片語抽取、懸案危險指令與史實層單調子序列檢查、以及模型執照雙側 Wilson 95% 信賴區間 | `agy-kit gate-rules-drift` / `gate-case` / `gate-model` 原生關卡 |
+| [`ctx_knowledge_core`](src/ctx_knowledge_core.rs) | 知識預算與摘要壓縮純積木：CJK+ASCII token 估算法、有界摘要壓縮、slug 合法性與平閏年 YYYY-MM-DD 日期換算 | `agy-kit ctx` / `ctx-dossier` 記憶預算與經驗索引管理 |
+| [`hook_guard_policy`](src/hook_guard_policy.rs) | Hook 防線與 MSA 雙欄分帳純積木：引述與否定詞過濾、命令切分、暫存與跨 OS 相對路徑正規化、量具／產品分帳矩陣 | `agy-kit hook` / `agy-kit msa-run` 熱路徑守衛與 MSA 判決 |
+| [`polyglot_lint_core`](src/polyglot_lint_core.rs) | 多語言靜態詞法與安全弱點純積木：C/Kotlin/JS 註解字串剝離、巢狀深度計數、`@hw-fact` 單位換算、CVSS 嚴重度與 CWE 家族分群 | `agy-kit safety-lint` / `kt-lint` / `js-lint` / `sec-summarize` |
+| [`code_map_audit`](src/code_map_audit.rs) | 架構地圖與驗收追溯純積木：四層架構偵測、考券雙字元重疊基點、TRACE-MATRIX TSV 驗核與 Mermaid 流程圖生成 | `agy-kit code-map` / `gate-exam` / `gate-acceptance` |
+| [`handoff_vault_policy`](src/handoff_vault_policy.rs) | 交接策略與安全擦除純積木：選項夾緊、預算門檻解析、警訊分級、多輪覆寫次數守衛與執照通過率核算 | `agy-kit gh-cli` / `handoff` / `vault-backup` / `license-evidence` |
 | [`osint_compliance_fcc`](src/osint_compliance_fcc.rs) | FCC OSINT 認證情報採集與 TSV 生成、5 星供應鏈相依邊衍生、合規評分與識別碼解密 | 工業情報採集、硬體供應鏈相依分析、FCC 設備認證破梗與知識圖譜生成 |
 
 ---

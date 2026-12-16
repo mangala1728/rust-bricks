@@ -3,7 +3,7 @@
   "repository": "https://github.com/mangala1728/rust-bricks",
   "standard": "09-contract-boundary",
   "zero_dependencies": true,
-  "total_functions": 1194,
+  "total_functions": 1219,
   "modules": [
     {
       "module": "agent_quota_fallback",
@@ -1461,6 +1461,38 @@
       ]
     },
     {
+      "module": "code_map_audit",
+      "file": "src/code_map_audit.rs",
+      "functions_count": 5,
+      "functions": [
+        {
+          "name": "cm_detect_arch_layer",
+          "signature": "pub fn cm_detect_arch_layer(file_path: &str) -> &'static str",
+          "outputs": 5
+        },
+        {
+          "name": "cm_norm_exam_text",
+          "signature": "pub fn cm_norm_exam_text(s: &str) -> String",
+          "outputs": 1
+        },
+        {
+          "name": "cm_keyword_overlap_bp",
+          "signature": "pub fn cm_keyword_overlap_bp(a: &str, b: &str) -> u32",
+          "outputs": 1
+        },
+        {
+          "name": "cm_verify_trace_matrix_tsv",
+          "signature": "pub fn cm_verify_trace_matrix_tsv(tsv: &str) -> (usize, usize, Vec<String>)",
+          "outputs": 3
+        },
+        {
+          "name": "cm_render_mermaid_edges",
+          "signature": "pub fn cm_render_mermaid_edges(edges: &[(&str, &str)]) -> String",
+          "outputs": 1
+        }
+      ]
+    },
+    {
       "module": "code_python_structure",
       "file": "src/code_python_structure.rs",
       "functions_count": 2,
@@ -1958,6 +1990,38 @@
           "name": "xor_stream",
           "signature": "pub fn xor_stream(data: &[u8], key: &[u8]) -> Vec<u8>",
           "outputs": 1
+        }
+      ]
+    },
+    {
+      "module": "ctx_knowledge_core",
+      "file": "src/ctx_knowledge_core.rs",
+      "functions_count": 5,
+      "functions": [
+        {
+          "name": "ctx_is_cjk",
+          "signature": "pub fn ctx_is_cjk(ch: char) -> bool",
+          "outputs": 2
+        },
+        {
+          "name": "ctx_estimate_tokens",
+          "signature": "pub fn ctx_estimate_tokens(text: &str) -> u64",
+          "outputs": 1
+        },
+        {
+          "name": "ctx_compress_summary",
+          "signature": "pub fn ctx_compress_summary(summary: &str, max_tokens: u64) -> Option<String>",
+          "outputs": 2
+        },
+        {
+          "name": "ctx_is_valid_slug",
+          "signature": "pub fn ctx_is_valid_slug(slug: &str) -> bool",
+          "outputs": 2
+        },
+        {
+          "name": "ctx_parse_ymd_days",
+          "signature": "pub fn ctx_parse_ymd_days(s: &str) -> Option<i32>",
+          "outputs": 2
         }
       ]
     },
@@ -4027,6 +4091,70 @@
       ]
     },
     {
+      "module": "handoff_vault_policy",
+      "file": "src/handoff_vault_policy.rs",
+      "functions_count": 5,
+      "functions": [
+        {
+          "name": "hv_clamp_option",
+          "signature": "pub fn hv_clamp_option(val: f64, min: f64, max: f64, fallback: f64) -> Option<f64>",
+          "outputs": 3
+        },
+        {
+          "name": "hv_parse_thresholds",
+          "signature": "pub fn hv_parse_thresholds(raw: &str) -> Vec<u32>",
+          "outputs": 2
+        },
+        {
+          "name": "hv_eval_budget_level",
+          "signature": "pub fn hv_eval_budget_level(percent: u32, thresholds: &[u32]) -> Option<u32>",
+          "outputs": 2
+        },
+        {
+          "name": "hv_validate_wipe_passes",
+          "signature": "pub fn hv_validate_wipe_passes(passes: u32) -> Result<u32, &'static str>",
+          "outputs": 2
+        },
+        {
+          "name": "hv_eval_license_rate",
+          "signature": "pub fn hv_eval_license_rate(pass_cnt: u32, total_cnt: u32, min_rate_bp: u32) -> Option<bool>",
+          "outputs": 2
+        }
+      ]
+    },
+    {
+      "module": "hook_guard_policy",
+      "file": "src/hook_guard_policy.rs",
+      "functions_count": 5,
+      "functions": [
+        {
+          "name": "hook_asked_brief",
+          "signature": "pub fn hook_asked_brief(prompt: &str) -> bool",
+          "outputs": 2
+        },
+        {
+          "name": "hook_split_shell_commands",
+          "signature": "pub fn hook_split_shell_commands(cmd: &str) -> Vec<String>",
+          "outputs": 1
+        },
+        {
+          "name": "hook_is_temp_path",
+          "signature": "pub fn hook_is_temp_path(p: &str) -> bool",
+          "outputs": 2
+        },
+        {
+          "name": "hook_normalize_rel_path",
+          "signature": "pub fn hook_normalize_rel_path(fp: &str, root: &str, is_windows: bool) -> Option<String>",
+          "outputs": 2
+        },
+        {
+          "name": "hook_eval_msa_verdict",
+          "signature": "pub fn hook_eval_msa_verdict(",
+          "outputs": 2
+        }
+      ]
+    },
+    {
       "module": "instrument_industrial",
       "file": "src/instrument_industrial.rs",
       "functions_count": 10,
@@ -5120,6 +5248,38 @@
           "name": "point_plane_distance_signed",
           "signature": "pub fn point_plane_distance_signed(pt: Vec3, plane_pt: Vec3, plane_norm: Vec3) -> f32",
           "outputs": 1
+        }
+      ]
+    },
+    {
+      "module": "polyglot_lint_core",
+      "file": "src/polyglot_lint_core.rs",
+      "functions_count": 5,
+      "functions": [
+        {
+          "name": "pl_strip_c_style_lexical",
+          "signature": "pub fn pl_strip_c_style_lexical(src: &str) -> String",
+          "outputs": 1
+        },
+        {
+          "name": "pl_max_brace_nest",
+          "signature": "pub fn pl_max_brace_nest(body: &str) -> u32",
+          "outputs": 1
+        },
+        {
+          "name": "pl_parse_hwfact_mm",
+          "signature": "pub fn pl_parse_hwfact_mm(spec: &str) -> Option<f64>",
+          "outputs": 2
+        },
+        {
+          "name": "pl_cvss_to_severity",
+          "signature": "pub fn pl_cvss_to_severity(score: f64) -> &'static str",
+          "outputs": 5
+        },
+        {
+          "name": "pl_cwe_family",
+          "signature": "pub fn pl_cwe_family(cwe_id: u32) -> &'static str",
+          "outputs": 9
         }
       ]
     },
