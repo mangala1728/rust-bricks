@@ -18,6 +18,10 @@ use rust_bricks::stat_gate_core::{
     stat_robust_z_score, stat_rule_of_three_upper_bound, stat_stratified_permutation_p,
     stat_wilson_interval_95,
 };
+use rust_bricks::stat_two_gate::{
+    stat2g_evaluate_policy, stat2g_murphy_exposure, stat2g_sequential_triage,
+    stat2g_wilson_onesided_lower,
+};
 use std::env;
 use std::fs;
 use std::path::Path;
@@ -428,12 +432,39 @@ fn handle_score_exam_cmd(args: &[String]) -> Option<(bool, String)> {
     Some((ok, serialize_json_iterative(&out_obj)))
 }
 
+/// Handles `two-gate` statistical 2-gate CLI subcommand.
+/// @outputs: 2
+fn handle_two_gate_cmd(args: &[String]) -> Option<(bool, String)> {
+    let k = find_flag_val(args, "--k").and_then(|s| s.parse::<u64>().ok()).unwrap_or(0);
+    let n = find_flag_val(args, "--n").and_then(|s| s.parse::<u64>().ok()).unwrap_or(1);
+    let z = find_flag_val(args, "--z").and_then(|s| s.parse::<f64>().ok()).unwrap_or(1.28155157);
+    let tau = find_flag_val(args, "--tau").and_then(|s| s.parse::<f64>().ok()).unwrap_or(0.90);
+    let p_fail = find_flag_val(args, "--p-fail").and_then(|s| s.parse::<f64>().ok()).unwrap_or(0.0);
+    let n_decl = find_flag_val(args, "--n-decl").and_then(|s| s.parse::<u64>().ok()).unwrap_or(1);
+    let n_cycle = find_flag_val(args, "--n-cycle").and_then(|s| s.parse::<u64>().ok()).unwrap_or(1);
+    let desc = args.iter().any(|a| a == "--descriptive");
+    let irrev = args.iter().any(|a| a == "--irreversible");
+    let signoff = args.iter().any(|a| a == "--has-signoff");
+    let retry_no_p1 = args.iter().any(|a| a == "--retry-no-pass1");
+
+    let policy = stat2g_evaluate_policy(desc, n_decl, n_cycle, irrev, signoff, retry_no_p1);
+    let lo = stat2g_wilson_onesided_lower(k, n, z)?;
+    let triage = stat2g_sequential_triage(k, n, tau, z)?;
+    let murphy = stat2g_murphy_exposure(p_fail, n_cycle)?;
+    let ok = policy == "EXEMPT_DESCRIPTIVE" || (policy == "PASS_MECHANICAL_2GATE" && lo >= tau);
+    let json = format!(
+        "{{\"ok\":{},\"policy\":\"{}\",\"wilson_lower\":{:.8},\"triage\":\"{}\",\"murphy_exposure\":{:.8}}}",
+        ok, policy, lo, triage, murphy
+    );
+    Some((ok, json))
+}
+
 /// CLI entry point.
 /// @outputs: 2
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().collect();
     if args.len() < 2 {
-        eprintln!("Usage: stat_gate_cli <wilson|...|run|recompute|claim-register|score-exam> ...");
+        eprintln!("Usage: stat_gate_cli <wilson|...|run|recompute|claim-register|score-exam|two-gate> ...");
         return ExitCode::FAILURE;
     }
     let cmd = args[1].as_str();
@@ -442,6 +473,7 @@ fn main() -> ExitCode {
         "recompute" => handle_recompute_cmd(&args),
         "claim-register" => handle_claim_register_cmd(&args),
         "score-exam" => handle_score_exam_cmd(&args),
+        "two-gate" => handle_two_gate_cmd(&args),
         _ => dispatch_inner_math(cmd, &args).map(|s| (true, s)),
     };
     match routed {

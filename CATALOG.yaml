@@ -6,7 +6,7 @@ catalog_version: "1.0.0"
 repository: "https://github.com/mangala1728/rust-bricks"
 standard: "09-contract-boundary"
 zero_dependencies: true
-total_functions: 1165
+total_functions: 1182
 modules:
   - module: "agent_quota_fallback"
     file: "src/agent_quota_fallback.rs"
@@ -3363,6 +3363,40 @@ modules:
       - name: "fin_cvar_historical"
         signature: "pub fn fin_cvar_historical(returns: &[f64], confidence: f64) -> Option<f64>"
         outputs: 1
+  - module: "four_corner_triage"
+    file: "src/four_corner_triage.rs"
+    functions_count: 5
+    architecture_map:
+      - "- Role: core/four_corner_triage — Four-Corner & Two-Corner Paired Challenge Triage Brick (White-Box v3)"
+      - "- Inputs: Paired inside/outside verdicts, delta band compliance, pool IDs, rotation counters, synthetic counts"
+      - "- Outputs: Deterministic automated 3-way+conditional triage verdict, pool isolation check, blind offset, rotation check"
+      - "- Invariants: Zero external crates, zero mutable globals (R09-2), zero recursion (R09-7), nesting <= 2 (R09-3), <= 60 lines/fn."
+    functions:
+      - name: "fc4_triage_verdict"
+        signature: "pub fn fc4_triage_verdict("
+        outputs: 5
+      - name: "fc4_check_pool_isolation"
+        signature: "pub fn fc4_check_pool_isolation(four_corner_ids: &[&str], wilson_pool_ids: &[&str]) -> bool"
+        outputs: 2
+      - name: "fc4_blind_offset"
+        signature: "pub fn fc4_blind_offset(delta: f64, multiplier: f64) -> Option<f64>"
+        outputs: 2
+        domains:
+          delta: "[0.0001..100000.0]"
+          multiplier: "[1.01..5.0]"
+      - name: "fc4_needs_rotation"
+        signature: "pub fn fc4_needs_rotation("
+        outputs: 2
+        domains:
+          calibration_count: "[0..10000]"
+          max_calibrations: "[1..10000]"
+      - name: "fc4_check_synthetic_quota"
+        signature: "pub fn fc4_check_synthetic_quota(synthetic_count: usize, total_count: usize, min_ratio: f64) -> bool"
+        outputs: 2
+        domains:
+          synthetic_count: "[0..100000]"
+          total_count: "[1..100000]"
+          min_ratio: "[0.0..1.0]"
   - module: "fpy_recorder_core"
     file: "src/fpy_recorder_core.rs"
     functions_count: 9
@@ -6285,6 +6319,90 @@ modules:
       - name: "stat_detect_t4_trigger"
         signature: "pub fn stat_detect_t4_trigger(paragraph: &str) -> bool"
         outputs: 2
+  - module: "stat_pipeline_policy"
+    file: "src/stat_pipeline_policy.rs"
+    functions_count: 3
+    architecture_map:
+      - "- Role: core/stat_pipeline_policy — Anti-Anchoring & Stage-Ordering Policy Brick for Statistical 2-Gate Pipeline"
+      - "- Inputs: Raw claim JSON string, stage completion timestamps (ns), semantic block & appeal flags"
+      - "- Outputs: Sanitized JSON with mechanical PASS labels stripped, deterministic final verdict, and stage-order check"
+      - "- Invariants: Zero external crates, zero mutable globals (R09-2), zero recursion (R09-7), nesting <= 2 (R09-3), <= 60 lines/fn."
+    functions:
+      - name: "statpipe_strip_anchoring_keys"
+        signature: "pub fn statpipe_strip_anchoring_keys(claim_json: &str) -> Option<String>"
+        outputs: 2
+      - name: "statpipe_resolve_final_verdict"
+        signature: "pub fn statpipe_resolve_final_verdict("
+        outputs: 2
+      - name: "statpipe_verify_stage_order"
+        signature: "pub fn statpipe_verify_stage_order(t_mech_ns: u64, t_sem_ns: u64) -> bool"
+        outputs: 2
+        domains:
+          t_mech_ns: "[0..18446744073709551615]"
+          t_sem_ns: "[0..18446744073709551615]"
+  - module: "stat_two_gate"
+    file: "src/stat_two_gate.rs"
+    functions_count: 9
+    architecture_map:
+      - "- Role: core/stat_two_gate — Statistical 2-Gate Engine (Distribution Assumption + Murphy's Law)"
+      - "- Inputs: Continuous sigma/tolerance, proportion k/n/q/FNR/FPR, deployment cycle N, claim flags"
+      - "- Outputs: Deterministic Option<T> bounds, Murphy exposure, 3-zone sequential triage, and 2-gate verdict"
+      - "- Invariants: Zero external crates, zero mutable globals (R09-2), zero recursion (R09-7), nesting <= 2 (R09-3), <= 60 lines/fn."
+    functions:
+      - name: "stat2g_continuous_penalty"
+        signature: "pub fn stat2g_continuous_penalty("
+        outputs: 2
+        domains:
+          sigma: "[0.0..1000000.0]"
+          one_sided_tol: "[0.0..1000000.0]"
+      - name: "stat2g_wilson_onesided_lower"
+        signature: "pub fn stat2g_wilson_onesided_lower(k: u64, n: u64, z: f64) -> Option<f64>"
+        outputs: 2
+        domains:
+          k: "[0..1000000000]"
+          n: "[1..1000000000]"
+          z: "[0.5..4.0]"
+      - name: "stat2g_wilson_onesided_upper"
+        signature: "pub fn stat2g_wilson_onesided_upper(k: u64, n: u64, z: f64) -> Option<f64>"
+        outputs: 2
+        domains:
+          k: "[0..1000000000]"
+          n: "[1..1000000000]"
+          z: "[0.5..4.0]"
+      - name: "stat2g_clopper_pearson_lower"
+        signature: "pub fn stat2g_clopper_pearson_lower(k: u64, n: u64, alpha: f64) -> Option<f64>"
+        outputs: 3
+        domains:
+          k: "[0..1999999]"
+          n: "[1..1999999]"
+          alpha: "[0.0001..0.49]"
+      - name: "stat2g_min_sample_deadlock"
+        signature: "pub fn stat2g_min_sample_deadlock(tau: f64, z: f64) -> Option<u64>"
+        outputs: 2
+        domains:
+          tau: "[0.01..0.999]"
+          z: "[0.5..4.0]"
+      - name: "stat2g_escaped_defect_rate"
+        signature: "pub fn stat2g_escaped_defect_rate(q_raw_bad: f64, fnr: f64, fpr: f64) -> Option<f64>"
+        outputs: 2
+        domains:
+          q_raw_bad: "[0.0..1.0]"
+          fnr: "[0.0..1.0]"
+          fpr: "[0.0..1.0]"
+      - name: "stat2g_sequential_triage"
+        signature: "pub fn stat2g_sequential_triage(k: u64, n: u64, tau: f64, z: f64) -> Option<&'static str>"
+        outputs: 4
+        domains:
+          tau: "[0.01..0.999]"
+      - name: "stat2g_murphy_exposure"
+        signature: "pub fn stat2g_murphy_exposure(p_fail: f64, n_cycle: u64) -> Option<f64>"
+        outputs: 2
+        domains:
+          p_fail: "[0.0..1.0]"
+          n_cycle: "[1..1000000000000]"
+      - name: "stat2g_evaluate_policy"
+        signature: "pub fn stat2g_evaluate_policy("
+        outputs: 6
   - module: "storage_block_geometry"
     file: "src/storage_block_geometry.rs"
     functions_count: 10

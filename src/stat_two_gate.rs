@@ -1,0 +1,206 @@
+// SPDX-License-Identifier: MIT
+// ## Map
+// - Role: core/stat_two_gate — Statistical 2-Gate Engine (Distribution Assumption + Murphy's Law)
+// - Inputs: Continuous sigma/tolerance, proportion k/n/q/FNR/FPR, deployment cycle N, claim flags
+// - Outputs: Deterministic Option<T> bounds, Murphy exposure, 3-zone sequential triage, and 2-gate verdict
+// - Invariants: Zero external crates, zero mutable globals (R09-2), zero recursion (R09-7), nesting <= 2 (R09-3), <= 60 lines/fn.
+
+use crate::stat_gate_core::stat_beta_cdf_regularized;
+
+/// Applies unknown-distribution penalty (`sigma*1.3`, `0.25*tol` linear shift) unless sample_n >= n_min AND raw failure log present.
+/// @outputs: 2
+/// @domain: sigma [0.0..1000000.0]
+/// @domain: one_sided_tol [0.0..1000000.0]
+pub fn stat2g_continuous_penalty(
+    sigma: f64,
+    one_sided_tol: f64,
+    sample_n: u64,
+    n_min: u64,
+    raw_log_includes_failures: bool,
+) -> Option<(f64, f64, bool)> {
+    if !sigma.is_finite() || !one_sided_tol.is_finite() || sigma < 0.0 || one_sided_tol < 0.0 || sigma > 1_000_000.0 || one_sided_tol > 1_000_000.0 {
+        return None;
+    }
+    let lift_ok = n_min >= 30 && sample_n >= n_min && raw_log_includes_failures;
+    if lift_ok {
+        return Some((sigma, 0.0, false));
+    }
+    Some((sigma * 1.3, 0.25 * one_sided_tol, true))
+}
+
+/// Computes one-sided Wilson score lower bound for proportion `k/n` using one-sided `z`.
+/// @outputs: 2
+/// @domain: k [0..1000000000]
+/// @domain: n [1..1000000000]
+/// @domain: z [0.5..4.0]
+pub fn stat2g_wilson_onesided_lower(k: u64, n: u64, z: f64) -> Option<f64> {
+    if n < 1 || n > 1_000_000_000 || k > n || !z.is_finite() || z < 0.5 || z > 4.0 {
+        return None;
+    }
+    let nf = n as f64;
+    let p = (k as f64) / nf;
+    let z2 = z * z;
+    let denom = 1.0 + z2 / nf;
+    let center = (p + z2 / (2.0 * nf)) / denom;
+    let half = (z * ((p * (1.0 - p) + z2 / (4.0 * nf)) / nf).sqrt()) / denom;
+    Some((center - half).clamp(0.0, 1.0))
+}
+
+/// Computes one-sided Wilson score upper bound for proportion `k/n` using one-sided `z`.
+/// @outputs: 2
+/// @domain: k [0..1000000000]
+/// @domain: n [1..1000000000]
+/// @domain: z [0.5..4.0]
+pub fn stat2g_wilson_onesided_upper(k: u64, n: u64, z: f64) -> Option<f64> {
+    if n < 1 || n > 1_000_000_000 || k > n || !z.is_finite() || z < 0.5 || z > 4.0 {
+        return None;
+    }
+    let nf = n as f64;
+    let p = (k as f64) / nf;
+    let z2 = z * z;
+    let denom = 1.0 + z2 / nf;
+    let center = (p + z2 / (2.0 * nf)) / denom;
+    let half = (z * ((p * (1.0 - p) + z2 / (4.0 * nf)) / nf).sqrt()) / denom;
+    Some((center + half).clamp(0.0, 1.0))
+}
+
+/// Computes exact one-sided Clopper-Pearson lower bound via bounded bisection on Beta CDF.
+/// @outputs: 3
+/// @domain: k [0..1999999]
+/// @domain: n [1..1999999]
+/// @domain: alpha [0.0001..0.49]
+pub fn stat2g_clopper_pearson_lower(k: u64, n: u64, alpha: f64) -> Option<f64> {
+    if n < 1 || n > 1_999_999 || k > n || !alpha.is_finite() || alpha < 0.0001 || alpha > 0.49 {
+        return None;
+    }
+    if k == 0 {
+        return Some(0.0);
+    }
+    let kf = k as f64;
+    let nf = n as f64;
+    let mut lo = 0.0f64;
+    let mut hi = 1.0f64;
+    let mut i = 0usize;
+    while i < 80 {
+        let mid = 0.5 * (lo + hi);
+        let tail = 1.0 - stat_beta_cdf_regularized(mid, kf, nf - kf + 1.0)?;
+        if tail < alpha { lo = mid; } else { hi = mid; }
+        i += 1;
+    }
+    Some(0.5 * (lo + hi))
+}
+
+/// Computes minimum sample size mathematical deadlock line `ceil(z^2 * tau / (1 - tau))`.
+/// @outputs: 2
+/// @domain: tau [0.01..0.999]
+/// @domain: z [0.5..4.0]
+pub fn stat2g_min_sample_deadlock(tau: f64, z: f64) -> Option<u64> {
+    if !tau.is_finite() || !z.is_finite() || tau < 0.01 || tau > 0.999 || z < 0.5 || z > 4.0 {
+        return None;
+    }
+    Some(((z * z * tau) / (1.0 - tau)).ceil() as u64)
+}
+
+/// Computes escaped defect rate `P(Bad|Pass) = q*FNR / ((1-q)*(1-FPR) + q*FNR)`.
+/// @outputs: 2
+/// @domain: q_raw_bad [0.0..1.0]
+/// @domain: fnr [0.0..1.0]
+/// @domain: fpr [0.0..1.0]
+pub fn stat2g_escaped_defect_rate(q_raw_bad: f64, fnr: f64, fpr: f64) -> Option<f64> {
+    if !q_raw_bad.is_finite() || !fnr.is_finite() || !fpr.is_finite()
+        || q_raw_bad < 0.0 || q_raw_bad > 1.0 || fnr < 0.0 || fnr > 1.0 || fpr < 0.0 || fpr > 1.0
+    {
+        return None;
+    }
+    let bad_pass = q_raw_bad * fnr;
+    let denom = (1.0 - q_raw_bad) * (1.0 - fpr) + bad_pass;
+    if denom <= 0.0 {
+        return None;
+    }
+    Some((bad_pass / denom).clamp(0.0, 1.0))
+}
+
+/// Three-zone sequential triage using one-sided Wilson bounds against target `tau` (enforces `n >= n_deadlock`).
+/// @outputs: 4
+/// @domain: tau [0.01..0.999]
+pub fn stat2g_sequential_triage(k: u64, n: u64, tau: f64, z: f64) -> Option<&'static str> {
+    if !tau.is_finite() || tau < 0.01 || tau > 0.999 {
+        return None;
+    }
+    let n_min = stat2g_min_sample_deadlock(tau, z)?;
+    let lo = stat2g_wilson_onesided_lower(k, n, z)?;
+    let hi = stat2g_wilson_onesided_upper(k, n, z)?;
+    if hi < tau {
+        return Some("REJECT_UPPER_BELOW_TAU");
+    }
+    if n >= n_min && lo >= tau {
+        return Some("ACCEPT_LOWER_ABOVE_TAU");
+    }
+    Some("AMBIGUOUS_NEED_MORE_SAMPLES")
+}
+
+/// Computes cosmic Murphy exposure `1 - (1 - p)^N` using numerically stable `ln_1p`/`exp_m1`.
+/// @outputs: 2
+/// @domain: p_fail [0.0..1.0]
+/// @domain: n_cycle [1..1000000000000]
+pub fn stat2g_murphy_exposure(p_fail: f64, n_cycle: u64) -> Option<f64> {
+    if !p_fail.is_finite() || p_fail < 0.0 || p_fail > 1.0 || n_cycle < 1 || n_cycle > 1_000_000_000_000 {
+        return None;
+    }
+    if p_fail == 0.0 {
+        return Some(0.0);
+    }
+    if p_fail == 1.0 {
+        return Some(1.0);
+    }
+    let expo = -((n_cycle as f64) * (-p_fail).ln_1p()).exp_m1();
+    Some(expo.clamp(0.0, 1.0))
+}
+
+/// Evaluates full 2-Gate policy rules (descriptive exemption, N-split check, Pass@1 requirement, irreversible block).
+/// @outputs: 6
+pub fn stat2g_evaluate_policy(
+    descriptive_fact: bool,
+    n_declared: u64,
+    n_cycle: u64,
+    irreversible_high_impact: bool,
+    has_deterministic_or_human_signoff: bool,
+    has_retry_yield_without_pass1: bool,
+) -> &'static str {
+    if irreversible_high_impact && !has_deterministic_or_human_signoff {
+        return "FAIL_IRREVERSIBLE_STATS_INSUFFICIENT";
+    }
+    if descriptive_fact {
+        return "EXEMPT_DESCRIPTIVE";
+    }
+    if n_declared < n_cycle {
+        return "FAIL_N_SPLIT_VIOLATION";
+    }
+    if has_retry_yield_without_pass1 {
+        return "FAIL_MISSING_PASS_AT_1";
+    }
+    "PASS_MECHANICAL_2GATE"
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// @outputs: 1
+    #[test]
+    fn test_stat2g_core_math() {
+        let (se, sh, pen) = stat2g_continuous_penalty(1.0, 0.4, 10, 30, false).unwrap_or((0.0, 0.0, false));
+        assert!(pen && (se - 1.3).abs() < 1e-9 && (sh - 0.1).abs() < 1e-9);
+        let lo = stat2g_wilson_onesided_lower(90, 100, 1.28155157).unwrap_or(0.0);
+        assert!(lo > 0.84 && lo < 0.90);
+        let murphy = stat2g_murphy_exposure(1e-8, 1_000_000_000).unwrap_or(0.0);
+        assert!((murphy - 0.9999546).abs() < 1e-4);
+        assert_eq!(stat2g_evaluate_policy(true, 1, 1000, false, false, false), "EXEMPT_DESCRIPTIVE");
+        assert_eq!(stat2g_evaluate_policy(true, 1, 1000, true, false, false), "FAIL_IRREVERSIBLE_STATS_INSUFFICIENT");
+        assert_eq!(stat2g_evaluate_policy(false, 2, 1000, false, false, false), "FAIL_N_SPLIT_VIOLATION");
+        assert_eq!(stat2g_evaluate_policy(false, 1000, 1000, true, false, false), "FAIL_IRREVERSIBLE_STATS_INSUFFICIENT");
+        assert_eq!(stat2g_sequential_triage(14, 14, 0.90, 1.28155157), Some("AMBIGUOUS_NEED_MORE_SAMPLES"));
+        assert_eq!(stat2g_sequential_triage(15, 15, 0.90, 1.28155157), Some("ACCEPT_LOWER_ABOVE_TAU"));
+        assert!(stat2g_continuous_penalty(1.0, 0.4, 1, 1, true).unwrap_or((0.0, 0.0, false)).2);
+    }
+}

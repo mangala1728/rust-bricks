@@ -103,25 +103,25 @@ fn print_cps_report(opts: &CpsCliOpts<'_>, rep: &CpsAuditReport) {
 /// @outputs: 2
 fn handle_cps(args: &[String]) {
     if args.len() < 3 {
-        eprintln!("❌ 錯誤: cps 需要 <srt_file>");
-        process::exit(1);
+        eprintln!("INPUT-ERROR: cps 需要 <srt_file>");
+        process::exit(2);
     }
     let opts = parse_cps_opts(args);
     let content = match fs::read_to_string(opts.srt_path) {
         Ok(c) => c,
         Err(e) => {
-            eprintln!("❌ 無法讀取 SRT '{}': {e}", opts.srt_path);
-            process::exit(1);
+            eprintln!("INPUT-ERROR: 無法讀取 SRT '{}': {e}", opts.srt_path);
+            process::exit(2);
         }
     };
     let subs = parse_srt_content(&content);
     if subs.is_empty() {
-        eprintln!("❌ 錯誤: '{}' 未解析出任何有效 SRT 字幕（Fail-Closed）", opts.srt_path);
-        process::exit(1);
+        eprintln!("INPUT-ERROR: '{}' 未解析出任何有效 SRT 字幕（Fail-Closed）", opts.srt_path);
+        process::exit(2);
     }
     let Some(rep) = audit_srt_cps(&subs, opts.red_tenths, opts.orange_tenths) else {
-        eprintln!("❌ 門檻數值超出合法範圍 [1.0..50.0]");
-        process::exit(1);
+        eprintln!("INPUT-ERROR: 門檻數值超出合法範圍 [1.0..50.0]");
+        process::exit(2);
     };
     print_cps_report(&opts, &rep);
     let has_fail = rep.red > 0 || rep.inverted > 0 || rep.dummy_half_sec > 0 || rep.overlaps > 0 || rep.token_tears > 0;
@@ -592,11 +592,12 @@ fn handle_hook_post_edit() {
         process::exit(0);
     }
     let Ok(content) = fs::read_to_string(&path) else {
-        process::exit(0);
+        eprintln!("INPUT-ERROR: subtitle-cps-and-vad-guard 無法讀取 '{path}'（Fail-Closed）");
+        process::exit(2);
     };
     let subs = parse_srt_content(&content);
     if subs.is_empty() {
-        eprintln!("❌ subtitle-cps-and-vad-guard 擋下 ({path}): 未解析出任何有效 SRT 字幕（Fail-Closed）");
+        eprintln!("INPUT-ERROR: subtitle-cps-and-vad-guard 擋下 ({path}): 未解析出任何有效 SRT 字幕（Fail-Closed）");
         process::exit(2);
     }
     let Some(rep) = audit_srt_cps(&subs, 120, 90) else {

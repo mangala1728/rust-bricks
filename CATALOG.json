@@ -3,7 +3,7 @@
   "repository": "https://github.com/mangala1728/rust-bricks",
   "standard": "09-contract-boundary",
   "zero_dependencies": true,
-  "total_functions": 1165,
+  "total_functions": 1182,
   "modules": [
     {
       "module": "agent_quota_fallback",
@@ -3496,6 +3496,38 @@
       ]
     },
     {
+      "module": "four_corner_triage",
+      "file": "src/four_corner_triage.rs",
+      "functions_count": 5,
+      "functions": [
+        {
+          "name": "fc4_triage_verdict",
+          "signature": "pub fn fc4_triage_verdict(",
+          "outputs": 5
+        },
+        {
+          "name": "fc4_check_pool_isolation",
+          "signature": "pub fn fc4_check_pool_isolation(four_corner_ids: &[&str], wilson_pool_ids: &[&str]) -> bool",
+          "outputs": 2
+        },
+        {
+          "name": "fc4_blind_offset",
+          "signature": "pub fn fc4_blind_offset(delta: f64, multiplier: f64) -> Option<f64>",
+          "outputs": 2
+        },
+        {
+          "name": "fc4_needs_rotation",
+          "signature": "pub fn fc4_needs_rotation(",
+          "outputs": 2
+        },
+        {
+          "name": "fc4_check_synthetic_quota",
+          "signature": "pub fn fc4_check_synthetic_quota(synthetic_count: usize, total_count: usize, min_ratio: f64) -> bool",
+          "outputs": 2
+        }
+      ]
+    },
+    {
       "module": "fpy_recorder_core",
       "file": "src/fpy_recorder_core.rs",
       "functions_count": 9,
@@ -6487,6 +6519,80 @@
           "name": "stat_detect_t4_trigger",
           "signature": "pub fn stat_detect_t4_trigger(paragraph: &str) -> bool",
           "outputs": 2
+        }
+      ]
+    },
+    {
+      "module": "stat_pipeline_policy",
+      "file": "src/stat_pipeline_policy.rs",
+      "functions_count": 3,
+      "functions": [
+        {
+          "name": "statpipe_strip_anchoring_keys",
+          "signature": "pub fn statpipe_strip_anchoring_keys(claim_json: &str) -> Option<String>",
+          "outputs": 2
+        },
+        {
+          "name": "statpipe_resolve_final_verdict",
+          "signature": "pub fn statpipe_resolve_final_verdict(",
+          "outputs": 2
+        },
+        {
+          "name": "statpipe_verify_stage_order",
+          "signature": "pub fn statpipe_verify_stage_order(t_mech_ns: u64, t_sem_ns: u64) -> bool",
+          "outputs": 2
+        }
+      ]
+    },
+    {
+      "module": "stat_two_gate",
+      "file": "src/stat_two_gate.rs",
+      "functions_count": 9,
+      "functions": [
+        {
+          "name": "stat2g_continuous_penalty",
+          "signature": "pub fn stat2g_continuous_penalty(",
+          "outputs": 2
+        },
+        {
+          "name": "stat2g_wilson_onesided_lower",
+          "signature": "pub fn stat2g_wilson_onesided_lower(k: u64, n: u64, z: f64) -> Option<f64>",
+          "outputs": 2
+        },
+        {
+          "name": "stat2g_wilson_onesided_upper",
+          "signature": "pub fn stat2g_wilson_onesided_upper(k: u64, n: u64, z: f64) -> Option<f64>",
+          "outputs": 2
+        },
+        {
+          "name": "stat2g_clopper_pearson_lower",
+          "signature": "pub fn stat2g_clopper_pearson_lower(k: u64, n: u64, alpha: f64) -> Option<f64>",
+          "outputs": 3
+        },
+        {
+          "name": "stat2g_min_sample_deadlock",
+          "signature": "pub fn stat2g_min_sample_deadlock(tau: f64, z: f64) -> Option<u64>",
+          "outputs": 2
+        },
+        {
+          "name": "stat2g_escaped_defect_rate",
+          "signature": "pub fn stat2g_escaped_defect_rate(q_raw_bad: f64, fnr: f64, fpr: f64) -> Option<f64>",
+          "outputs": 2
+        },
+        {
+          "name": "stat2g_sequential_triage",
+          "signature": "pub fn stat2g_sequential_triage(k: u64, n: u64, tau: f64, z: f64) -> Option<&'static str>",
+          "outputs": 4
+        },
+        {
+          "name": "stat2g_murphy_exposure",
+          "signature": "pub fn stat2g_murphy_exposure(p_fail: f64, n_cycle: u64) -> Option<f64>",
+          "outputs": 2
+        },
+        {
+          "name": "stat2g_evaluate_policy",
+          "signature": "pub fn stat2g_evaluate_policy(",
+          "outputs": 6
         }
       ]
     },
