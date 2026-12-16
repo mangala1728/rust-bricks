@@ -2,7 +2,7 @@
 
 [![Zero Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen.svg)](#)
 [![09 Contract Compliant](https://img.shields.io/badge/09--contract-100%25-blue.svg)](#)
-[![Pure Bricks](https://img.shields.io/badge/bricks-1182_pure_functions-purple.svg)](#)
+[![Pure Bricks](https://img.shields.io/badge/bricks-1194_pure_functions-purple.svg)](#)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#)
 
 > **「不求快開發，一切以狀態可窮舉、邊界可靜態驗證、出事 3 分鐘內定位為最高原則。」**  
@@ -137,6 +137,8 @@
 | [`four_corner_triage`](src/four_corner_triage.rs) | 四角／二角挑戰件自動化 3-Way+條件分流判決（Pass/RepairSystem/RecalibrateThreshold/SpecOrSampleInvalid/ConditionalFault）、樣本池互斥檢查、`1.2Δ` 盲測偏移與輪替／合成配額守衛 | 透明箱 v3 量具校準、公差邊界挑戰集管理、防止「測自己過關」與過擬合 |
 | [`stat_two_gate`](src/stat_two_gate.rs) | 統計兩關核心引擎：未知分佈罰則（`σ×1.3 + 0.25×tol`）、單尾 Wilson / Clopper-Pearson 下界、`N_min` 數學死鎖線、逃逸不良率 `P(Bad\|Pass)`、三區循序檢驗、墨菲累積曝險 `1-(1-p)^N` 與 Pass@1／不可逆政策閘 | AI 評估統計誠實性把關、高風險不可逆操作機械閘門、避免樣本拆分 `N=1` 粉飾 |
 | [`stat_pipeline_policy`](src/stat_pipeline_policy.rs) | 統計兩關管線反錨定與時序不變量積木：100% safe Rust 全深度疊代剝除 `mech_pass` / `mech_verdict` / `policy_verdict`、單一 JSON 物件完整性檢查、機械先於模型時序驗證 (`t_sem_ns > t_mech_ns`) | `agy-kit gov-stat-gate` 原生管線、防止語意裁判受機械 PASS 標籤錨定 |
+| [`gate_legacy_policy`](src/gate_legacy_policy.rs) | 舊版篩檢關卡純策略積木：考券歷史洩漏偵測、語意版本號解析與比較、AI/機器人作者退路字詞比對、`DECISIONS` 括號外目標解析與 R13-9 非對稱安全欄位檢核 | `agy-kit gate-exam-leak` / `gate-env` / `gate-human-commit` / `gate-decisions-status` / `gate-safety` 原生關卡 |
+| [`gate_text_audit`](src/gate_text_audit.rs) | 規範文字與懸案結構稽核積木：條文／法典去標點正規化、粗體片語抽取、懸案危險指令與史實層單調子序列檢查、以及模型執照雙側 Wilson 95% 信賴區間 | `agy-kit gate-rules-drift` / `gate-case` / `gate-model` 原生關卡 |
 | [`osint_compliance_fcc`](src/osint_compliance_fcc.rs) | FCC OSINT 認證情報採集與 TSV 生成、5 星供應鏈相依邊衍生、合規評分與識別碼解密 | 工業情報採集、硬體供應鏈相依分析、FCC 設備認證破梗與知識圖譜生成 |
 
 ---

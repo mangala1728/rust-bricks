@@ -6,7 +6,7 @@ catalog_version: "1.0.0"
 repository: "https://github.com/mangala1728/rust-bricks"
 standard: "09-contract-boundary"
 zero_dependencies: true
-total_functions: 1182
+total_functions: 1194
 modules:
   - module: "agent_quota_fallback"
     file: "src/agent_quota_fallback.rs"
@@ -3475,6 +3475,43 @@ modules:
       - name: "run_anti_hardcode_calibration"
         signature: "pub fn run_anti_hardcode_calibration() -> (bool, usize, usize, usize, usize)"
         outputs: 2
+  - module: "gate_legacy_policy"
+    file: "src/gate_legacy_policy.rs"
+    functions_count: 7
+    architecture_map:
+      - "- Role: core/gate_legacy_policy — Pure Policy Bricks for Exam-Leak, Semver, AI-Author Fallback, Decisions-Targets, and R13-9 Safety Checks"
+      - "- Inputs: Rule lines, version strings, git author strings, DECISIONS target text, R13-9 YAML fields"
+      - "- Outputs: Deterministic Option/Vec verdicts (`0` deps, zero recursion, nesting <= 2, <= 60 lines/fn)"
+      - "- Invariants: Zero external crates, zero mutable globals (R09-2), zero recursion (R09-7), R09-4 @domain guards."
+    functions:
+      - name: "gate_detect_exam_leak_line"
+        signature: "pub fn gate_detect_exam_leak_line(line: &str) -> Option<&'static str>"
+        outputs: 2
+      - name: "gate_is_placeholder_val"
+        signature: "pub fn gate_is_placeholder_val(v: &str) -> bool"
+        outputs: 2
+      - name: "gate_parse_semver_triple"
+        signature: "pub fn gate_parse_semver_triple(s: &str) -> Option<(u32, u32, u32)>"
+        outputs: 2
+      - name: "gate_compare_semver_ge"
+        signature: "pub fn gate_compare_semver_ge("
+        outputs: 2
+        domains:
+          got_maj: "[0..1000000]"
+          got_min: "[0..1000000]"
+          got_pat: "[0..1000000]"
+          want_maj: "[0..1000000]"
+          want_min: "[0..1000000]"
+          want_pat: "[0..1000000]"
+      - name: "gate_is_ai_author_fallback"
+        signature: "pub fn gate_is_ai_author_fallback(author: &str) -> Option<bool>"
+        outputs: 3
+      - name: "gate_parse_decisions_targets"
+        signature: "pub fn gate_parse_decisions_targets(rest: &str) -> Vec<(String, String)>"
+        outputs: 1
+      - name: "gate_validate_safety_fields"
+        signature: "pub fn gate_validate_safety_fields("
+        outputs: 1
   - module: "gate_log_lifecycle"
     file: "src/gate_log_lifecycle.rs"
     functions_count: 6
@@ -3539,6 +3576,33 @@ modules:
       - name: "run_msa_mutation_selftest"
         signature: "pub fn run_msa_mutation_selftest() -> bool"
         outputs: 2
+  - module: "gate_text_audit"
+    file: "src/gate_text_audit.rs"
+    functions_count: 5
+    architecture_map:
+      - "- Role: core/gate_text_audit — Pure Text Normalization, Bold-Phrase Drift Extraction, Case-Gate Guards, & Wilson-95% Math"
+      - "- Inputs: Markdown rule/codex text, case-gate command/history lines, model-license `(k, n)` counts"
+      - "- Outputs: Normalized strings, bold phrases, danger/append-only verdicts, Wilson 95% intervals"
+      - "- Invariants: Zero external crates, zero mutable globals (R09-2), zero recursion (R09-7), nesting <= 2, <= 60 lines/fn."
+    functions:
+      - name: "gate_norm_rule_text"
+        signature: "pub fn gate_norm_rule_text(s: &str) -> String"
+        outputs: 1
+      - name: "gate_extract_bold_phrases"
+        signature: "pub fn gate_extract_bold_phrases(text: &str) -> Vec<String>"
+        outputs: 1
+      - name: "gate_check_case_danger_cmd"
+        signature: "pub fn gate_check_case_danger_cmd(cmd: &str) -> bool"
+        outputs: 2
+      - name: "gate_check_case_append_only"
+        signature: "pub fn gate_check_case_append_only(head_text: &str, cur_text: &str) -> Option<String>"
+        outputs: 2
+      - name: "gate_wilson_95_bounds"
+        signature: "pub fn gate_wilson_95_bounds(k: u64, n: u64) -> Option<(f64, f64)>"
+        outputs: 2
+        domains:
+          k: "[0..1000000000]"
+          n: "[1..1000000000]"
   - module: "geo_collision"
     file: "src/geo_collision.rs"
     functions_count: 3
@@ -6325,7 +6389,7 @@ modules:
     architecture_map:
       - "- Role: core/stat_pipeline_policy — Anti-Anchoring & Stage-Ordering Policy Brick for Statistical 2-Gate Pipeline"
       - "- Inputs: Raw claim JSON string, stage completion timestamps (ns), semantic block & appeal flags"
-      - "- Outputs: Sanitized JSON with mechanical PASS labels stripped, deterministic final verdict, and stage-order check"
+      - "- Outputs: Sanitized JSON with mechanical PASS labels stripped at all depths, deterministic final verdict, and stage-order check"
       - "- Invariants: Zero external crates, zero mutable globals (R09-2), zero recursion (R09-7), nesting <= 2 (R09-3), <= 60 lines/fn."
     functions:
       - name: "statpipe_strip_anchoring_keys"

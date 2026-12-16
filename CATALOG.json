@@ -3,7 +3,7 @@
   "repository": "https://github.com/mangala1728/rust-bricks",
   "standard": "09-contract-boundary",
   "zero_dependencies": true,
-  "total_functions": 1182,
+  "total_functions": 1194,
   "modules": [
     {
       "module": "agent_quota_fallback",
@@ -3629,6 +3629,48 @@
       ]
     },
     {
+      "module": "gate_legacy_policy",
+      "file": "src/gate_legacy_policy.rs",
+      "functions_count": 7,
+      "functions": [
+        {
+          "name": "gate_detect_exam_leak_line",
+          "signature": "pub fn gate_detect_exam_leak_line(line: &str) -> Option<&'static str>",
+          "outputs": 2
+        },
+        {
+          "name": "gate_is_placeholder_val",
+          "signature": "pub fn gate_is_placeholder_val(v: &str) -> bool",
+          "outputs": 2
+        },
+        {
+          "name": "gate_parse_semver_triple",
+          "signature": "pub fn gate_parse_semver_triple(s: &str) -> Option<(u32, u32, u32)>",
+          "outputs": 2
+        },
+        {
+          "name": "gate_compare_semver_ge",
+          "signature": "pub fn gate_compare_semver_ge(",
+          "outputs": 2
+        },
+        {
+          "name": "gate_is_ai_author_fallback",
+          "signature": "pub fn gate_is_ai_author_fallback(author: &str) -> Option<bool>",
+          "outputs": 3
+        },
+        {
+          "name": "gate_parse_decisions_targets",
+          "signature": "pub fn gate_parse_decisions_targets(rest: &str) -> Vec<(String, String)>",
+          "outputs": 1
+        },
+        {
+          "name": "gate_validate_safety_fields",
+          "signature": "pub fn gate_validate_safety_fields(",
+          "outputs": 1
+        }
+      ]
+    },
+    {
       "module": "gate_log_lifecycle",
       "file": "src/gate_log_lifecycle.rs",
       "functions_count": 6,
@@ -3713,6 +3755,38 @@
         {
           "name": "run_msa_mutation_selftest",
           "signature": "pub fn run_msa_mutation_selftest() -> bool",
+          "outputs": 2
+        }
+      ]
+    },
+    {
+      "module": "gate_text_audit",
+      "file": "src/gate_text_audit.rs",
+      "functions_count": 5,
+      "functions": [
+        {
+          "name": "gate_norm_rule_text",
+          "signature": "pub fn gate_norm_rule_text(s: &str) -> String",
+          "outputs": 1
+        },
+        {
+          "name": "gate_extract_bold_phrases",
+          "signature": "pub fn gate_extract_bold_phrases(text: &str) -> Vec<String>",
+          "outputs": 1
+        },
+        {
+          "name": "gate_check_case_danger_cmd",
+          "signature": "pub fn gate_check_case_danger_cmd(cmd: &str) -> bool",
+          "outputs": 2
+        },
+        {
+          "name": "gate_check_case_append_only",
+          "signature": "pub fn gate_check_case_append_only(head_text: &str, cur_text: &str) -> Option<String>",
+          "outputs": 2
+        },
+        {
+          "name": "gate_wilson_95_bounds",
+          "signature": "pub fn gate_wilson_95_bounds(k: u64, n: u64) -> Option<(f64, f64)>",
           "outputs": 2
         }
       ]
