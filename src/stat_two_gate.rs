@@ -83,7 +83,7 @@ pub fn stat2g_clopper_pearson_lower(k: u64, n: u64, alpha: f64) -> Option<f64> {
     let mut i = 0usize;
     while i < 80 {
         let mid = 0.5 * (lo + hi);
-        let tail = 1.0 - stat_beta_cdf_regularized(mid, kf, nf - kf + 1.0)?;
+        let tail = stat_beta_cdf_regularized(mid, kf, nf - kf + 1.0)?;
         if tail < alpha { lo = mid; } else { hi = mid; }
         i += 1;
     }
@@ -188,19 +188,43 @@ mod tests {
 
     /// @outputs: 1
     #[test]
-    fn test_stat2g_core_math() {
+    fn test_stat2g_wilson_clopper_and_penalty() {
         let (se, sh, pen) = stat2g_continuous_penalty(1.0, 0.4, 10, 30, false).unwrap_or((0.0, 0.0, false));
         assert!(pen && (se - 1.3).abs() < 1e-9 && (sh - 0.1).abs() < 1e-9);
+        assert!(stat2g_continuous_penalty(1.0, 0.4, 1, 1, true).unwrap_or((0.0, 0.0, false)).2);
+        assert!(!stat2g_continuous_penalty(1.0, 0.4, 30, 30, true).unwrap_or((0.0, 0.0, true)).2);
+        assert!(stat2g_continuous_penalty(-1.0, 0.4, 30, 30, true).is_none());
         let lo = stat2g_wilson_onesided_lower(90, 100, 1.28155157).unwrap_or(0.0);
-        assert!(lo > 0.84 && lo < 0.90);
+        let hi = stat2g_wilson_onesided_upper(90, 100, 1.28155157).unwrap_or(0.0);
+        assert!(lo > 0.84 && lo < 0.90 && hi > 0.90 && hi < 0.95);
+        let cp = stat2g_clopper_pearson_lower(19, 20, 0.10).unwrap_or(0.0);
+        assert!(cp > 0.75 && cp < 0.95);
+        assert!(stat2g_wilson_onesided_lower(10, 5, 1.28).is_none());
+    }
+
+    /// @outputs: 1
+    #[test]
+    fn test_stat2g_murphy_and_escaped_defect() {
         let murphy = stat2g_murphy_exposure(1e-8, 1_000_000_000).unwrap_or(0.0);
         assert!((murphy - 0.9999546).abs() < 1e-4);
+        assert_eq!(stat2g_murphy_exposure(0.0, 1_000_000), Some(0.0));
+        assert_eq!(stat2g_murphy_exposure(1.0, 10), Some(1.0));
+        assert!(stat2g_murphy_exposure(1.5, 10).is_none());
+        let edr = stat2g_escaped_defect_rate(0.10, 0.20, 0.05).unwrap_or(0.0);
+        assert!(edr > 0.02 && edr < 0.03);
+        assert!(stat2g_escaped_defect_rate(0.0, 0.2, 1.0).is_none());
+    }
+
+    /// @outputs: 1
+    #[test]
+    fn test_stat2g_policy_and_sequential_triage() {
         assert_eq!(stat2g_evaluate_policy(true, 1, 1000, false, false, false), "EXEMPT_DESCRIPTIVE");
         assert_eq!(stat2g_evaluate_policy(true, 1, 1000, true, false, false), "FAIL_IRREVERSIBLE_STATS_INSUFFICIENT");
         assert_eq!(stat2g_evaluate_policy(false, 2, 1000, false, false, false), "FAIL_N_SPLIT_VIOLATION");
         assert_eq!(stat2g_evaluate_policy(false, 1000, 1000, true, false, false), "FAIL_IRREVERSIBLE_STATS_INSUFFICIENT");
+        assert_eq!(stat2g_evaluate_policy(false, 100, 100, false, false, true), "FAIL_MISSING_PASS_AT_1");
         assert_eq!(stat2g_sequential_triage(14, 14, 0.90, 1.28155157), Some("AMBIGUOUS_NEED_MORE_SAMPLES"));
         assert_eq!(stat2g_sequential_triage(15, 15, 0.90, 1.28155157), Some("ACCEPT_LOWER_ABOVE_TAU"));
-        assert!(stat2g_continuous_penalty(1.0, 0.4, 1, 1, true).unwrap_or((0.0, 0.0, false)).2);
+        assert_eq!(stat2g_sequential_triage(5, 50, 0.90, 1.28155157), Some("REJECT_UPPER_BELOW_TAU"));
     }
 }

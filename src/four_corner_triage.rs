@@ -105,17 +105,39 @@ mod tests {
 
     /// @outputs: 1
     #[test]
-    fn test_fc4_triage_and_isolation() {
+    fn test_fc4_triage_verdicts() {
         assert_eq!(fc4_triage_verdict(true, true, true, true, true, false), Fc4TriageVerdict::Pass);
         assert_eq!(fc4_triage_verdict(false, true, true, true, true, false), Fc4TriageVerdict::RepairSystem);
         assert_eq!(fc4_triage_verdict(true, false, true, true, true, false), Fc4TriageVerdict::RecalibrateThreshold);
+        assert_eq!(fc4_triage_verdict(true, true, false, true, true, false), Fc4TriageVerdict::RecalibrateThreshold);
         assert_eq!(fc4_triage_verdict(true, true, true, false, true, false), Fc4TriageVerdict::SpecOrSampleInvalid);
+        assert_eq!(fc4_triage_verdict(true, true, true, true, false, false), Fc4TriageVerdict::SpecOrSampleInvalid);
         assert_eq!(fc4_triage_verdict(true, true, true, true, true, true), Fc4TriageVerdict::ConditionalFault);
+    }
+
+    /// @outputs: 1
+    #[test]
+    fn test_fc4_pool_isolation_and_blind_offset() {
         assert!(fc4_check_pool_isolation(&["FC-1", "FC-2"], &["WIL-1", "WIL-2"]));
         assert!(!fc4_check_pool_isolation(&["FC-1", "WIL-1"], &["WIL-1", "WIL-2"]));
+        assert!(!fc4_check_pool_isolation(&[" FC-1 ", "WIL-2"], &["WIL-1", "WIL-2 "]));
         assert!((fc4_blind_offset(0.5, 1.2).unwrap_or(0.0) - 0.6).abs() < 1e-9);
+        assert!(fc4_blind_offset(0.0, 1.2).is_none());
+        assert!(fc4_blind_offset(0.5, 0.9).is_none());
+        assert!(fc4_blind_offset(f64::NAN, 1.2).is_none());
+    }
+
+    /// @outputs: 1
+    #[test]
+    fn test_fc4_rotation_and_synthetic_quota() {
+        assert!(!fc4_needs_rotation(5, 10, false, false));
         assert!(fc4_needs_rotation(10, 10, false, false));
+        assert!(fc4_needs_rotation(1, 10, true, false));
+        assert!(fc4_needs_rotation(1, 10, false, true));
+        assert!(fc4_needs_rotation(1, 0, false, false));
         assert!(fc4_check_synthetic_quota(2, 4, 0.25));
         assert!(!fc4_check_synthetic_quota(0, 4, 0.25));
+        assert!(!fc4_check_synthetic_quota(5, 4, 0.25));
+        assert!(!fc4_check_synthetic_quota(1, 0, 0.25));
     }
 }

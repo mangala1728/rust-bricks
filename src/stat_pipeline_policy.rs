@@ -99,18 +99,31 @@ mod tests {
 
     /// @outputs: 1
     #[test]
-    fn test_statpipe_policy_brick() {
-        let raw = r#"{"k":190,"n":200,"audit":{"mech_pass":true,"mech_verdict":"PASS"},"policy_verdict":"PASS_MECHANICAL_2GATE"}"#;
+    fn test_statpipe_strip_nested_and_malformed() {
+        let raw = r#"{"k":190,"n":200,"audit":{"mech_pass":true,"mech_verdict":"PASS","arr":[{"policy_verdict":"X"}]},"policy_verdict":"PASS_MECHANICAL_2GATE"}"#;
         let stripped = statpipe_strip_anchoring_keys(raw).unwrap_or_default();
         assert!(!stripped.contains("mech_pass") && !stripped.contains("mech_verdict") && !stripped.contains("policy_verdict"));
         assert!(stripped.contains("\"k\":190"));
         assert!(statpipe_strip_anchoring_keys(r#"{"k":1}{"k":2}"#).is_none());
+        assert!(statpipe_strip_anchoring_keys("not-json").is_none());
+    }
+
+    /// @outputs: 1
+    #[test]
+    fn test_statpipe_resolve_final_verdict() {
         assert!(statpipe_resolve_final_verdict(true, false, false, false));
         assert!(!statpipe_resolve_final_verdict(true, true, false, false));
         assert!(statpipe_resolve_final_verdict(true, true, false, true));
         assert!(!statpipe_resolve_final_verdict(false, false, true, false));
         assert!(statpipe_resolve_final_verdict(false, false, true, true));
+        assert!(!statpipe_resolve_final_verdict(false, false, false, true));
+    }
+
+    /// @outputs: 1
+    #[test]
+    fn test_statpipe_stage_order_bounds() {
         assert!(statpipe_verify_stage_order(100, 101));
         assert!(!statpipe_verify_stage_order(100, 100));
+        assert!(!statpipe_verify_stage_order(200, 100));
     }
 }

@@ -189,68 +189,41 @@ mod tests {
 
     /// @outputs: 1
     #[test]
-    fn test_p05_blackboard_and_climax_hook() {
+    fn test_p05_blackboard_ids_and_continuity() {
         assert!(is_valid_board_id("a1b2c3d4e5f60708"));
         assert!(!is_valid_board_id("A1B2"));
         assert!(is_valid_shot_id("S01"));
         assert!(!is_valid_shot_id("S1"));
         assert!(is_valid_clip_id("C001"));
         assert!(!is_valid_clip_id("C1"));
-
         let pc = vec![BlackboardChar {
-            character_id: "hero".into(),
-            position: "left_foreground".into(),
-            pose: "ready".into(),
-            gaze: "right".into(),
-            emotion: "focused".into(),
+            character_id: "hero".into(), position: "left_foreground".into(),
+            pose: "ready".into(), gaze: "right".into(), emotion: "focused".into(),
         }];
         let nc_bad = vec![BlackboardChar {
-            character_id: "hero".into(),
-            position: "roof_top".into(),
-            pose: "punch".into(),
-            gaze: "down".into(),
-            emotion: "focused".into(),
+            character_id: "hero".into(), position: "roof_top".into(),
+            pose: "punch".into(), gaze: "down".into(), emotion: "focused".into(),
         }];
-        let pp = vec![BlackboardProp {
-            name: "katana".into(),
-            holder: "hero".into(),
-            position: "right_hand".into(),
-        }];
-        let np_bad = vec![BlackboardProp {
-            name: "katana".into(),
-            holder: "villain".into(),
-            position: "scabbard".into(),
-        }];
-
+        let pp = vec![BlackboardProp { name: "katana".into(), holder: "hero".into(), position: "right_hand".into() }];
+        let np_bad = vec![BlackboardProp { name: "katana".into(), holder: "villain".into(), position: "scabbard".into() }];
         assert_eq!(check_blackboard_continuity("CONTINUOUS", &pc, &nc_bad, &pp, &np_bad).len(), 2);
         assert!(check_blackboard_continuity("TIME_SKIP", &pc, &nc_bad, &pp, &np_bad).is_empty());
         assert!(check_blackboard_continuity("MONTAGE", &pc, &nc_bad, &pp, &np_bad).is_empty());
+    }
 
-        let (warn1, idx1) = check_climax_camera_hook(
-            &["walk in", "必殺技 impact finisher"],
-            &["static_wide", "static_medium"],
-        );
-        assert!(warn1);
-        assert_eq!(idx1, vec![1]);
-
-        let (warn2, _) = check_climax_camera_hook(
-            &["walk in", "必殺技 impact finisher"],
-            &["static_wide", "orbit_360"],
-        );
+    /// @outputs: 1
+    #[test]
+    fn test_p05_climax_hook_and_http_paths() {
+        let (warn1, idx1) = check_climax_camera_hook(&["walk in", "必殺技 impact finisher"], &["static_wide", "static_medium"]);
+        assert!(warn1 && idx1 == vec![1]);
+        let (warn2, _) = check_climax_camera_hook(&["walk in", "必殺技 impact finisher"], &["static_wide", "orbit_360"]);
         assert!(!warn2);
-
-        let (warn3, idx3) = check_climax_camera_hook(
-            &["climax punch", "final explosion"],
-            &["orbit_360", "static"],
-        );
-        assert!(warn3);
-        assert_eq!(idx3, vec![1]);
-
+        let (warn3, idx3) = check_climax_camera_hook(&["climax punch", "final explosion"], &["orbit_360", "static"]);
+        assert!(warn3 && idx3 == vec![1]);
         assert_eq!(parse_http_request_line("GET /api/board?v=1 HTTP/1.1\r\n"), Some(("GET", "/api/board")));
         assert_eq!(parse_http_request_line("DELETE /api/board HTTP/1.1"), None);
         let long_uri = format!("GET /{} HTTP/1.1", "a".repeat(520));
         assert_eq!(parse_http_request_line(&long_uri), None);
-
         assert_eq!(parse_evidence_rel_path("/api/evidence/run_01/grid.png"), Some(("run_01", "grid.png")));
         assert_eq!(parse_evidence_rel_path("/api/evidence/../../etc/passwd"), None);
         assert_eq!(parse_evidence_rel_path("/api/evidence/run1/%2e%2e/secret.png"), None);
