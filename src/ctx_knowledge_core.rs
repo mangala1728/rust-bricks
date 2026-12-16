@@ -109,8 +109,7 @@ mod tests {
         assert_eq!(ctx_estimate_tokens("測試abcd"), 3);
         assert_eq!(ctx_estimate_tokens("abcde"), 2);
         let long = "這是一段很長的中文摘要用來測試壓縮上限".repeat(4);
-        let c = ctx_compress_summary(&long, 12).expect("valid");
-        assert!(c.ends_with("...") && ctx_estimate_tokens(&c) <= 13);
+        assert!(matches!(ctx_compress_summary(&long, 12), Some(c) if c.ends_with("...") && ctx_estimate_tokens(&c) <= 13));
         assert!(ctx_compress_summary("x", 0).is_none());
     }
 

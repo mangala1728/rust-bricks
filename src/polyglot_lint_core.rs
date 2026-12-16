@@ -129,8 +129,7 @@ mod tests {
     /// @outputs: 1
     #[test]
     fn test_hwfact_mm_conversion_and_nan_guard() {
-        let mil10 = pl_parse_hwfact_mm("10mil").expect("valid");
-        assert!((mil10 - 0.254).abs() < 1e-6);
+        assert!(matches!(pl_parse_hwfact_mm("10mil"), Some(v) if (v - 0.254).abs() < 1e-6));
         assert!(pl_parse_hwfact_mm("NaNmm").is_none());
         assert!(pl_parse_hwfact_mm("-1mm").is_none());
     }
