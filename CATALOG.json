@@ -3,8 +3,20 @@
   "repository": "https://github.com/mangala1728/rust-bricks",
   "standard": "09-contract-boundary",
   "zero_dependencies": true,
-  "total_functions": 1219,
+  "total_functions": 1220,
   "modules": [
+    {
+      "module": "agent_actions_budget_estimator",
+      "file": "src/agent_actions_budget_estimator.rs",
+      "functions_count": 1,
+      "functions": [
+        {
+          "name": "actions_budget_verdict",
+          "signature": "pub fn actions_budget_verdict(",
+          "outputs": 1
+        }
+      ]
+    },
     {
       "module": "agent_quota_fallback",
       "file": "src/agent_quota_fallback.rs",

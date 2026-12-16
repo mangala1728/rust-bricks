@@ -6,8 +6,24 @@ catalog_version: "1.0.0"
 repository: "https://github.com/mangala1728/rust-bricks"
 standard: "09-contract-boundary"
 zero_dependencies: true
-total_functions: 1219
+total_functions: 1220
 modules:
+  - module: "agent_actions_budget_estimator"
+    file: "src/agent_actions_budget_estimator.rs"
+    functions_count: 1
+    architecture_map:
+      - "Role: classify projected GitHub Actions usage against free quota"
+      - "Inputs: used_minutes, quota_minutes, projected_extra_minutes (all u32 minutes)"
+      - "Outputs: Option<u8> verdict (0=ok, 1=watch, 2=warn-slow-down, 3=exhausted)"
+      - "Invariants: 0 external dependencies, integer math only, no recursion, no static mut"
+    functions:
+      - name: "actions_budget_verdict"
+        signature: "pub fn actions_budget_verdict("
+        outputs: 1
+        domains:
+          used_minutes: "[0..100000]"
+          quota_minutes: "[1..100000]"
+          projected_extra_minutes: "[0..100000]"
   - module: "agent_quota_fallback"
     file: "src/agent_quota_fallback.rs"
     functions_count: 4
