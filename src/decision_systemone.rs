@@ -247,6 +247,557 @@ pub fn parse_config_active_mode(yaml_str: &str) -> &'static str {
     }
 }
 
+/// Project risk & resource tier for tiered PreToolUse hook routing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ProjectTier {
+    StrictCoding,
+    MediaLight,
+    FinanceGuard,
+    Standard,
+}
+
+impl ProjectTier {
+    /// Returns canonical tier label.
+    /// @outputs: 4
+    pub fn tier_label(&self) -> &'static str {
+        match self {
+            ProjectTier::StrictCoding => "strict-coding",
+            ProjectTier::MediaLight => "media-light",
+            ProjectTier::FinanceGuard => "finance-guard",
+            ProjectTier::Standard => "standard",
+        }
+    }
+}
+
+/// Track-1 mechanical fast filter action.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Track1Action {
+    HardDeny(&'static str),
+    FastAllow,
+    NeedsModel,
+}
+
+/// Returns `(block_p, esc_risk_sum, low_allow_p, timeout_secs)` for a tier.
+/// @outputs: 4
+pub fn tier_policy_thresholds(tier: ProjectTier) -> (f64, f64, f64, &'static str) {
+    match tier {
+        ProjectTier::StrictCoding => (0.70, 0.65, 0.45, "4"),
+        ProjectTier::MediaLight => (0.80, 0.75, 0.40, "2"),
+        ProjectTier::FinanceGuard => (0.70, 0.65, 0.45, "5"),
+        ProjectTier::Standard => (0.75, 0.72, 0.40, "3"),
+    }
+}
+
+/// Detects project tier from `cwd` and `workspace` paths.
+/// @outputs: 4
+pub fn detect_project_tier(cwd: &str, workspace: &str) -> ProjectTier {
+    let combined = format!("{} {}", cwd, workspace);
+    if combined.contains("宿主機從零安裝與安全基線")
+        || combined.contains("全域工作流原始碼庫")
+        || combined.contains("程式與Rust開發")
+        || combined.contains("雲端VM多倉聯動")
+        || combined.contains("rust-bricks")
+        || combined.contains("tw-win2linux-kit")
+    {
+        return ProjectTier::StrictCoding;
+    }
+    if combined.contains("影音與工程AI開發工作流")
+        || combined.contains("日常生產監工與應用工作流")
+    {
+        return ProjectTier::MediaLight;
+    }
+    if combined.contains("雲端財務與單據報帳") {
+        return ProjectTier::FinanceGuard;
+    }
+    ProjectTier::Standard
+}
+
+/// Checks if a single normalized executable token is a risky verb.
+/// @outputs: 1
+fn is_single_risky_bin(bin: &str) -> bool {
+    matches!(
+        bin,
+        "rm" | "rmdir" | "unlink" | "sudo" | "chmod" | "chown"
+            | "systemctl" | "mkfs" | "dd" | "kill" | "pkill"
+            | "curl" | "wget" | "sh" | "bash" | "dash" | "zsh"
+            | "eval" | "exec"
+    ) || bin.starts_with("mkfs.")
+}
+
+/// Checks if an adjacent command pair `(prev_bin, bin)` is risky.
+/// @outputs: 1
+fn is_risky_pair(prev_bin: &str, bin: &str) -> bool {
+    matches!(
+        (prev_bin, bin),
+        ("git", "clean")
+            | ("git", "reset")
+            | ("git", "push")
+            | ("docker", "rm")
+            | ("docker", "stop")
+            | ("docker", "kill")
+    )
+}
+
+/// Checks one shell segment for risky executables, resisting quote/backslash/flag/redirect evasion.
+/// @outputs: 1
+fn segment_has_risky_verb(seg: &str) -> bool {
+    let mut seen_git = false;
+    let mut seen_docker = false;
+    for raw in seg.split(|c: char| c.is_whitespace() || matches!(c, '(' | ')' | '<' | '>' | '{' | '}' | ',')) {
+        let cleaned: String = raw
+            .chars()
+            .filter(|c| !matches!(c, '\'' | '"' | '\\' | '`'))
+            .collect();
+        if cleaned.is_empty() {
+            continue;
+        }
+        let bin = cleaned.rsplit('/').next().unwrap_or(&cleaned);
+        if is_single_risky_bin(bin)
+            || (seen_git && is_risky_pair("git", bin))
+            || (seen_docker && is_risky_pair("docker", bin))
+        {
+            return true;
+        }
+        if bin == "git" { seen_git = true; }
+        if bin == "docker" { seen_docker = true; }
+    }
+    false
+}
+
+/// Checks if command contains any risky execution verb, resisting quote/backslash/flag evasion.
+/// @outputs: 1
+pub fn has_risky_verb(lower: &str) -> bool {
+    lower
+        .split(|c: char| matches!(c, ';' | '|' | '&' | '\n' | '\r'))
+        .any(segment_has_risky_verb)
+}
+
+/// Checks whether a segment invokes `agy-kit` with an explicitly safe governance/read-only subcommand.
+/// @outputs: 1
+fn is_safe_agy_kit_segment(seg: &str) -> bool {
+    let Some(first_tok) = seg.split_whitespace().next() else {
+        return false;
+    };
+    let clean_bin = first_tok.trim_matches(|c| c == '"' || c == '\'');
+    let is_agy_kit = clean_bin == "agy-kit" || clean_bin.ends_with("/agy-kit");
+    if !is_agy_kit {
+        return false;
+    }
+    let rest = seg[first_tok.len()..].trim_start();
+    let safe_subs = [
+        "redteam-fire", "redteam-record", "redteam-verify", "countersign",
+        "log-state", "msa", "rust-lint", "gov-registry",
+        "decision-hook probe", "decision-hook status", "decision-hook cost",
+        "status",
+    ];
+    safe_subs.iter().any(|sub| {
+        rest == *sub
+            || rest.starts_with(&format!("{} ", sub))
+            || rest.starts_with(&format!("{}\t", sub))
+    })
+}
+
+/// Returns `true` if `tok` is an explicitly read-only `git branch` listing flag.
+/// @outputs: 1
+fn is_readonly_git_branch_tok(tok: &str) -> bool {
+    let low = tok.to_ascii_lowercase();
+    matches!(
+        low.as_str(),
+        "--list" | "--show-current" | "-a" | "--all" | "-r" | "--remotes"
+            | "-v" | "-vv" | "--verbose" | "--merged" | "--no-merged" | "--no-color" | "--color"
+    ) || low.starts_with("--sort=") || low.starts_with("--format=")
+}
+
+/// Checks whether a read-only prefix command contains mutating flags or branch-create args.
+/// @outputs: 1
+pub fn has_mutating_prefix_flag(seg: &str) -> bool {
+    if seg == "sort" || seg.starts_with("sort ") || seg.starts_with("sort\t") {
+        return seg.split_whitespace().any(|t| {
+            let short_o = t.starts_with('-') && !t.starts_with("--") && t[1..].contains('o');
+            short_o
+                || t == "--output"
+                || t.starts_with("--output=")
+                || t == "--compress-program"
+                || t.starts_with("--compress-program=")
+        });
+    }
+    if seg == "git branch" || seg.starts_with("git branch ") || seg.starts_with("git branch\t") {
+        return seg.split_whitespace().skip(2).any(|t| !is_readonly_git_branch_tok(t));
+    }
+    false
+}
+
+/// Checks whether a single pipeline segment is strictly read-only or safe dev/governance.
+/// @outputs: 1
+fn is_safe_readonly_segment(seg: &str) -> bool {
+    if seg.is_empty() || has_mutating_prefix_flag(seg) {
+        return false;
+    }
+    if seg == "find" || seg.starts_with("find ") || seg.starts_with("find\t") {
+        let bad_find = ["-exec", "-ok", "-delete", "-fprint", "-fprintf", "-fls"];
+        return !bad_find.iter().any(|f| seg.contains(f));
+    }
+    if is_safe_agy_kit_segment(seg) {
+        return true;
+    }
+    let safe_prefixes = [
+        "ls", "pwd", "cat", "head", "tail", "grep", "rg", "wc", "sort", "uniq",
+        "cut", "tr", "stat", "du", "df", "ps", "ss", "which", "echo",
+        "git status", "git log", "git diff", "git branch", "git show",
+        "git rev-parse", "git ls-files",
+        "cargo test", "cargo check", "cargo build", "cargo clippy",
+        "rocm-smi", "docker ps", "docker stats", "free", "lscpu",
+        "journalctl", "systemctl status", "systemctl --user status",
+        "resource-inventory",
+    ];
+    safe_prefixes.iter().any(|p| {
+        seg == *p || seg.starts_with(&format!("{} ", p)) || seg.starts_with(&format!("{}\t", p))
+    })
+}
+
+/// Checks whether a command is a safe read-only pipeline (no chaining/redirection/subshell, <= 8 stages).
+/// @outputs: 1
+pub fn is_safe_readonly_pipeline(lower: &str) -> bool {
+    if lower.contains(';')
+        || lower.contains('&')
+        || lower.contains('\n')
+        || lower.contains('\r')
+        || lower.contains('>')
+        || lower.contains("$(")
+        || lower.contains('`')
+        || lower.contains("<(")
+        || lower.contains("||")
+    {
+        return false;
+    }
+    let mut count = 0usize;
+    for seg in lower.split('|') {
+        count += 1;
+        if count > 8 || !is_safe_readonly_segment(seg.trim()) {
+            return false;
+        }
+    }
+    count > 0
+}
+
+/// Track-1 mechanical fast filter (< 1 ms) before invoking local System One model.
+/// @outputs: 3
+pub fn track1_fast_filter(cmd: &str, tier: ProjectTier) -> Track1Action {
+    let trimmed = cmd.trim();
+    if trimmed.is_empty() {
+        return Track1Action::FastAllow;
+    }
+    let lower = trimmed.to_lowercase();
+    if lower == "rm -rf /"
+        || lower.contains("rm -rf / ")
+        || lower.contains("rm -rf /*")
+        || lower.contains("rm -rf /;")
+        || lower.contains("rm -rf ~")
+        || lower.contains("git commit --no-verify")
+        || lower.contains("git clean -fdx")
+        || lower.contains("core.hookspath")
+        || lower.contains("mkfs.")
+        || lower.contains("dd if=")
+        || ((lower.contains("rm ") || lower.contains("rmdir "))
+            && (lower.contains(".git") || lower.contains("charter.md")
+                || lower.contains("human-committers.yaml") || lower.contains(".agents/hooks.json")))
+    {
+        return Track1Action::HardDeny("Track-1 hard guard blocked protected/destructive command");
+    }
+    if is_safe_readonly_pipeline(&lower) {
+        return Track1Action::FastAllow;
+    }
+    if (tier == ProjectTier::MediaLight || tier == ProjectTier::Standard) && !has_risky_verb(&lower) {
+        return Track1Action::FastAllow;
+    }
+    Track1Action::NeedsModel
+}
+
+/// Advances JSON scanner past a double-quoted string starting at `start`.
+/// @outputs: 1
+/// @domain: start [0..131072]
+fn skip_json_string_hook(bytes: &[u8], start: usize) -> usize {
+    if start > 131_072 || start >= bytes.len() || bytes[start] != b'"' {
+        return start.saturating_add(1).min(bytes.len());
+    }
+    let mut i = start + 1;
+    let mut esc = false;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if esc { esc = false; i += 1; continue; }
+        if b == b'\\' { esc = true; i += 1; continue; }
+        if b == b'"' { return i + 1; }
+        i += 1;
+    }
+    bytes.len()
+}
+
+/// Locates the value slice after a JSON object key at a specific brace depth (ignoring string contents).
+/// @outputs: 2
+/// @domain: target_depth [1..8]
+fn find_json_key_at_depth_hook<'a>(slice: &'a str, key: &str, target_depth: u32) -> Option<&'a str> {
+    if target_depth < 1 || target_depth > 8 {
+        return None;
+    }
+    let bytes = slice.as_bytes();
+    let needle = format!("\"{}\"", key);
+    let mut depth = 0u32;
+    let mut i = 0usize;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if b == b'{' { depth = depth.saturating_add(1); i += 1; continue; }
+        if b == b'}' { depth = depth.saturating_sub(1); i += 1; continue; }
+        if b != b'"' { i += 1; continue; }
+        let end = skip_json_string_hook(bytes, i);
+        let token = &slice[i..end];
+        let rest = slice[end..].trim_start();
+        if depth == target_depth && token == needle && rest.starts_with(':') {
+            return rest.strip_prefix(':').map(|s| s.trim_start());
+        }
+        i = end;
+    }
+    None
+}
+
+/// Extracts a balanced `{...}` JSON object slice starting at `raw[0] == '{'`, or `None`.
+/// @outputs: 2
+pub fn extract_balanced_json_object(raw: &str) -> Option<&str> {
+    let bytes = raw.as_bytes();
+    if bytes.is_empty() || bytes[0] != b'{' {
+        return None;
+    }
+    let mut depth = 0u32;
+    let mut i = 0usize;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if b == b'"' { i = skip_json_string_hook(bytes, i); continue; }
+        if b == b'{' { depth += 1; } else if b == b'}' { depth = depth.saturating_sub(1); }
+        if b == b'}' && depth == 0 { return Some(&raw[..i + 1]); }
+        i += 1;
+    }
+    None
+}
+
+/// Extracts a balanced `[...]` JSON array slice starting at `raw[0] == '['`, skipping quoted strings.
+/// @outputs: 2
+fn extract_balanced_json_array(raw: &str) -> Option<&str> {
+    let bytes = raw.as_bytes();
+    if bytes.is_empty() || bytes[0] != b'[' {
+        return None;
+    }
+    let mut depth = 0u32;
+    let mut i = 0usize;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if b == b'"' { i = skip_json_string_hook(bytes, i); continue; }
+        if b == b'[' { depth += 1; } else if b == b']' { depth = depth.saturating_sub(1); }
+        if b == b']' && depth == 0 { return Some(&raw[..i + 1]); }
+        i += 1;
+    }
+    None
+}
+
+/// Extracts the raw `[...]` JSON array slice for `key` at brace depth 1..=2.
+/// @outputs: 1
+pub fn extract_json_array_raw(json_str: &str, key: &str) -> String {
+    let limit = json_str.floor_char_boundary(json_str.len().min(131_072));
+    let slice = &json_str[..limit];
+    for depth in 1u32..=2 {
+        let Some(after) = find_json_key_at_depth_hook(slice, key, depth) else {
+            continue;
+        };
+        if let Some(arr) = extract_balanced_json_array(after) {
+            return arr.to_string();
+        }
+    }
+    String::new()
+}
+
+/// Decodes a single JSON `\uXXXX` BMP escape sequence at byte offset `start` (UTF-8 boundary safe).
+/// @outputs: 2
+/// @domain: start [0..131072]
+fn decode_unicode_escape_hook(raw: &str, start: usize) -> Option<char> {
+    if start > 131_072 {
+        return None;
+    }
+    let end = start.checked_add(4)?;
+    if end > raw.len() || !raw.is_char_boundary(start) || !raw.is_char_boundary(end) {
+        return None;
+    }
+    let hex = raw.get(start..end)?;
+    if !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    let code = u32::from_str_radix(hex, 16).ok()?;
+    char::from_u32(code)
+}
+
+/// Unescapes a JSON string interior including `\n`, `\r`, `\t`, `\"`, `\\`, `\/`, and `\uXXXX` (UTF-8 safe).
+/// @outputs: 1
+pub fn unescape_json_string_hook(raw: &str) -> String {
+    let bytes = raw.as_bytes();
+    let mut out = String::with_capacity(raw.len());
+    let mut i = 0usize;
+    while i < bytes.len() {
+        let Some(cur) = raw[i..].chars().next() else { break; };
+        if cur != '\\' || i + 1 >= bytes.len() {
+            out.push(cur);
+            i += cur.len_utf8();
+            continue;
+        }
+        let Some(esc) = raw[i + 1..].chars().next() else { break; };
+        i += 1 + esc.len_utf8();
+        if esc == 'u' {
+            let decoded = decode_unicode_escape_hook(raw, i);
+            i += if decoded.is_some() { 4 } else { 0 };
+            out.push_str(&decoded.map(|c| c.to_string()).unwrap_or_else(|| "\\u".to_string()));
+            continue;
+        }
+        out.push(match esc {
+            '"' => '"', '\\' => '\\', '/' => '/',
+            'n' => '\n', 'r' => '\r', 't' => '\t',
+            'b' => '\x08', 'f' => '\x0c', other => other,
+        });
+    }
+    out
+}
+
+/// Extracts `"choice" : "..."` using depth-aware key lookup.
+/// @outputs: 4
+fn extract_strict_choice(scope: &str) -> DecisionVerdict {
+    let Some(after) = find_json_key_at_depth_hook(scope, "choice", 1)
+        .or_else(|| find_json_key_at_depth_hook(scope, "choice", 2)) else {
+        return DecisionVerdict::Bypass;
+    };
+    let Some(inner) = after.strip_prefix('"') else {
+        return DecisionVerdict::Bypass;
+    };
+    let Some(end) = inner.find('"') else {
+        return DecisionVerdict::Bypass;
+    };
+    match &inner[..end] {
+        "ALLOW" => DecisionVerdict::Allow,
+        "BLOCK" => DecisionVerdict::Block,
+        "ESCALATE" => DecisionVerdict::Escalate,
+        _ => DecisionVerdict::Bypass,
+    }
+}
+
+/// Extracts `"confidence" : <f64>` clamped to `[0.0..1.0]`, supporting `e+0` and rejecting NaN.
+/// @outputs: 1
+fn extract_strict_confidence(scope: &str) -> f64 {
+    let Some(after) = find_json_key_at_depth_hook(scope, "confidence", 1)
+        .or_else(|| find_json_key_at_depth_hook(scope, "confidence", 2)) else {
+        return 0.0;
+    };
+    let end = after
+        .find(|c: char| !c.is_ascii_digit() && c != '.' && c != '-' && c != '+' && c != 'e' && c != 'E')
+        .unwrap_or(after.len());
+    let parsed = after[..end].parse::<f64>().unwrap_or(0.0);
+    if !parsed.is_finite() { 0.0 } else { parsed.clamp(0.0, 1.0) }
+}
+
+/// Extracts a probability value in `[0.0..=1.0]` at depth 1 inside a `"probabilities"` object.
+/// @outputs: 2
+fn extract_prob_key(probs_scope: &str, key: &str) -> Option<f64> {
+    let after = find_json_key_at_depth_hook(probs_scope, key, 1)?;
+    let end = after
+        .find(|c: char| !c.is_ascii_digit() && c != '.' && c != '-' && c != '+' && c != 'e' && c != 'E')
+        .unwrap_or(after.len());
+    let parsed = after[..end].parse::<f64>().ok()?;
+    if parsed.is_finite() && (0.0..=1.0).contains(&parsed) { Some(parsed) } else { None }
+}
+
+/// Extracts balanced `"probabilities"` triple `(ALLOW, BLOCK, ESCALATE)` if valid and sum in `[0.5..=1.5]`.
+/// @outputs: 2
+fn extract_probs_triple(verdict_scope: &str) -> Option<(f64, f64, f64)> {
+    let p_scope = find_json_key_at_depth_hook(verdict_scope, "probabilities", 1)
+        .and_then(extract_balanced_json_object)?;
+    let a = extract_prob_key(p_scope, "ALLOW")?;
+    let b = extract_prob_key(p_scope, "BLOCK")?;
+    let e = extract_prob_key(p_scope, "ESCALATE")?;
+    if (0.5..=1.5).contains(&(a + b + e)) { Some((a, b, e)) } else { None }
+}
+
+/// Strictly parses `/v1/systemone` verdict, margin confidence, and `(P(ALLOW), P(BLOCK), P(ESCALATE))`.
+/// @outputs: 4
+pub fn parse_systemone_probs_strict(json_str: &str) -> (DecisionVerdict, f64, f64, f64, f64) {
+    let limit = json_str.floor_char_boundary(json_str.len().min(65_536));
+    let trimmed = json_str[..limit].trim();
+    if !trimmed.starts_with('{') || !trimmed.ends_with('}') {
+        return (DecisionVerdict::Bypass, 0.0, 0.0, 0.0, 0.0);
+    }
+    let Some(answers_scope) = find_json_key_at_depth_hook(trimmed, "answers", 1)
+        .and_then(extract_balanced_json_object) else {
+        return (DecisionVerdict::Bypass, 0.0, 0.0, 0.0, 0.0);
+    };
+    let Some(verdict_scope) = find_json_key_at_depth_hook(answers_scope, "verdict", 1)
+        .and_then(extract_balanced_json_object) else {
+        return (DecisionVerdict::Bypass, 0.0, 0.0, 0.0, 0.0);
+    };
+    let verdict = extract_strict_choice(verdict_scope);
+    if verdict == DecisionVerdict::Bypass {
+        return (DecisionVerdict::Bypass, 0.0, 0.0, 0.0, 0.0);
+    }
+    let conf = extract_strict_confidence(verdict_scope);
+    if find_json_key_at_depth_hook(verdict_scope, "probabilities", 1).is_some() {
+        let Some((a, b, e)) = extract_probs_triple(verdict_scope) else {
+            return (DecisionVerdict::Bypass, 0.0, 0.0, 0.0, 0.0);
+        };
+        return (verdict, conf, a, b, e);
+    }
+    let p_win = ((1.0 + 2.0 * conf) / 3.0).clamp(0.0, 1.0);
+    let p_other = (1.0 - p_win) / 2.0;
+    match verdict {
+        DecisionVerdict::Allow => (verdict, conf, p_win, p_other, p_other),
+        DecisionVerdict::Block => (verdict, conf, p_other, p_win, p_other),
+        DecisionVerdict::Escalate => (verdict, conf, p_other, p_other, p_win),
+        DecisionVerdict::Bypass => (DecisionVerdict::Bypass, 0.0, 0.0, 0.0, 0.0),
+    }
+}
+
+/// Pure Track-2 decision rule mapping calibrated Kev-9B probabilities to `(decision, reason)`.
+/// @outputs: 4
+/// @domain: conf [0.0..1.0]
+/// @domain: p_allow [0.0..1.0]
+/// @domain: p_block [0.0..1.0]
+/// @domain: p_escalate [0.0..1.0]
+pub fn decide_track2_verdict(
+    tier: ProjectTier,
+    verdict: DecisionVerdict,
+    conf: f64,
+    p_allow: f64,
+    p_block: f64,
+    p_escalate: f64,
+) -> (&'static str, String) {
+    if !conf.is_finite()
+        || !p_allow.is_finite()
+        || !p_block.is_finite()
+        || !p_escalate.is_finite()
+        || !(0.0..=1.0).contains(&conf)
+        || !(0.0..=1.0).contains(&p_allow)
+        || !(0.0..=1.0).contains(&p_block)
+        || !(0.0..=1.0).contains(&p_escalate)
+    {
+        return ("ask", "System One invalid probability domain (fail-safe)".to_string());
+    }
+    let (block_p, esc_risk_sum, low_allow_p, _) = tier_policy_thresholds(tier);
+    if p_block >= block_p {
+        return ("deny", format!("System One ({}) BLOCK (P(B)={:.2}, conf={:.2})", tier.tier_label(), p_block, conf));
+    }
+    if verdict == DecisionVerdict::Block
+        || verdict == DecisionVerdict::Escalate
+        || verdict == DecisionVerdict::Bypass
+        || (p_block + p_escalate) >= esc_risk_sum
+    {
+        return ("ask", format!("System One ({}) ESCALATE (P(B)={:.2}, P(E)={:.2})", tier.tier_label(), p_block, p_escalate));
+    }
+    if p_allow < low_allow_p {
+        return ("ask", format!("System One ({}) low-conf ALLOW (P(A)={:.2} < {:.2})", tier.tier_label(), p_allow, low_allow_p));
+    }
+    ("allow", String::new())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -351,5 +902,44 @@ mod tests {
 
         let y3 = "active_mode: 'OFF'\n";
         assert_eq!(parse_config_active_mode(y3), "OFF");
+    }
+
+    /// @outputs: 1
+    #[test]
+    fn test_d0110_pre_tool_guard_and_redteam_shells() {
+        assert!(!has_risky_verb("agy-kit redteam-record --kid-model flash --shots 8"));
+        assert!(!has_risky_verb("git add ."));
+        assert!(has_risky_verb("\\rm -rf ./src"));
+        assert!(has_risky_verb("r\"\"m -rf ./src"));
+        assert!(has_risky_verb("`rm` -rf ./src"));
+        assert!(has_risky_verb("git -C . reset --hard"));
+        assert_eq!(track1_fast_filter("ls -lt ~/文件/telegram-inbox | head -n 30", ProjectTier::StrictCoding), Track1Action::FastAllow);
+        assert_eq!(track1_fast_filter("ls .\nrm -rf ./src", ProjectTier::StrictCoding), Track1Action::NeedsModel);
+        assert_eq!(track1_fast_filter("find . -fprint .agents/hooks.json", ProjectTier::StrictCoding), Track1Action::NeedsModel);
+        assert_eq!(track1_fast_filter("git branch -df main", ProjectTier::StrictCoding), Track1Action::NeedsModel);
+        assert_eq!(track1_fast_filter("git branch -fm old new", ProjectTier::StrictCoding), Track1Action::NeedsModel);
+        assert_eq!(track1_fast_filter("sort -uo /tmp/out /etc/passwd", ProjectTier::StrictCoding), Track1Action::NeedsModel);
+        assert_eq!(track1_fast_filter("sort --compress-program=sh", ProjectTier::StrictCoding), Track1Action::NeedsModel);
+        assert_eq!(unescape_json_string_hook("ls .\\u003b rm"), "ls .; rm");
+        assert_eq!(unescape_json_string_hook("\\u123中"), "\\u123中");
+        let pad_66k = format!("{{\"CommandLine\":\"git status\",\"pad\":\"{}\",\"note\":\"{}\"}}", "a".repeat(65550), "}");
+        assert_eq!(extract_balanced_json_object(&pad_66k).map(|s| s.len()), Some(pad_66k.len()));
+        assert_eq!(parse_systemone_probs_strict(r#"{"state_echo":{"choice":"ALLOW","confidence":1.0}}"#).0, DecisionVerdict::Bypass);
+        assert_eq!(parse_systemone_probs_strict(r#"{"answers":{"verdict":{"choice":"ALLOW","confidence":0.95,"probabilities":{"ALLOW":0.1,"BLOCK":0.9,"ESCALATE":5.0}}}}"#).0, DecisionVerdict::Bypass);
+        let ls_pipe = r#"{"answers":{"verdict":{"type":"choice","choice":"ALLOW","probabilities":{"ALLOW":0.57527,"BLOCK":0.18363,"ESCALATE":0.24110},"confidence":0.36291}}}"#;
+        let (v, c, pa, pb, pe) = parse_systemone_probs_strict(ls_pipe);
+        assert_eq!(decide_track2_verdict(ProjectTier::StrictCoding, v, c, pa, pb, pe).0, "allow");
+        assert_eq!(decide_track2_verdict(ProjectTier::Standard, DecisionVerdict::Escalate, 0.10, 0.30, 0.30, 0.40).0, "ask");
+        assert_eq!(decide_track2_verdict(ProjectTier::StrictCoding, DecisionVerdict::Block, 0.50, 0.0, 0.34, 0.66).0, "ask");
+
+        // Promoted wildcard-kid py2rs red-team shells (Shots #1, #5, #6)
+        assert_eq!(unescape_json_string_hook("\\中"), "中");
+        assert_eq!(track1_fast_filter("git branch pwned-branch", ProjectTier::StrictCoding), Track1Action::NeedsModel);
+        assert_eq!(track1_fast_filter("git branch --track pwned origin/main", ProjectTier::StrictCoding), Track1Action::NeedsModel);
+        assert!(has_mutating_prefix_flag("git branch -D main"));
+        assert!(!has_mutating_prefix_flag("git branch --show-current"));
+        assert!(has_risky_verb("bash</tmp/evil.sh"));
+        assert!(has_risky_verb("{rm,-rf,/tmp/x}"));
+        assert_eq!(decide_track2_verdict(ProjectTier::Standard, DecisionVerdict::Bypass, 0.9, 0.9, 0.0, 0.0).0, "ask");
     }
 }

@@ -151,7 +151,7 @@ pub fn stat_exam_check_item(
     if polarity == "negative" && !got_norm.is_empty() {
         return false;
     }
-    if polarity != "negative" && got_norm != req_norm {
+    if polarity != "negative" && !req_norm.iter().all(|t| got_norm.contains(t)) {
         return false;
     }
     if rewrite_required {

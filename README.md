@@ -2,7 +2,7 @@
 
 [![Zero Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen.svg)](#)
 [![09 Contract Compliant](https://img.shields.io/badge/09--contract-100%25-blue.svg)](#)
-[![Pure Bricks](https://img.shields.io/badge/bricks-1221_pure_functions-purple.svg)](#)
+[![Pure Bricks](https://img.shields.io/badge/bricks-1,233_pure_functions-purple.svg)](#)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#)
 
 > **「不求快開發，一切以狀態可窮舉、邊界可靜態驗證、出事 3 分鐘內定位為最高原則。」**  

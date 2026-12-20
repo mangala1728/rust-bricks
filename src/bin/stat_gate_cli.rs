@@ -340,39 +340,58 @@ fn extract_str_arr_strict(obj: &JsonVal, key: &str) -> Option<Vec<String>> {
     Some(out)
 }
 
-/// Extracts a `Vec<String>` from an array field on a `JsonVal`.
-/// @outputs: 1
-fn extract_str_arr(obj: &JsonVal, key: &str) -> Vec<String> {
-    extract_str_arr_strict(obj, key).unwrap_or_default()
+/// Extracts an optional `Vec<String>` strictly: absent key -> `Some(vec![])`, non-array/non-string -> `None`.
+/// @outputs: 2
+fn extract_opt_str_arr_strict(obj: &JsonVal, key: &str) -> Option<Vec<String>> {
+    if obj.get(key).is_none() {
+        return Some(Vec::new());
+    }
+    extract_str_arr_strict(obj, key)
 }
 
-/// Scores one exam item across 2 submission runs.
+/// Extracts verdict string from an optional JSON run entry (for false-release/reject accounting).
 /// @outputs: 1
-fn eval_exam_item_runs(item: &JsonVal, run0: &JsonVal, run1: &JsonVal) -> (bool, bool) {
+fn extract_verdict_str(entry: Option<&JsonVal>) -> &str {
+    entry
+        .and_then(|r| r.get("verdict"))
+        .and_then(|v| v.as_json_str())
+        .unwrap_or("")
+        .trim()
+}
+
+/// Scores one legacy v1.1 exam item across 2 submission runs.
+/// Returns `(consistent, passed, is_should_release, false_reject)`.
+/// @outputs: 1
+fn eval_exam_item_runs(item: &JsonVal, run0: &JsonVal, run1: &JsonVal) -> (bool, bool, bool, bool) {
     let iid = item.get("id").and_then(|v| v.as_json_str()).unwrap_or("");
-    let r1 = run0.get(iid);
-    let r2 = run1.get(iid);
-    let (v1, l1, t1, rw1) = r1.map_or(("", "", Vec::new(), ""), |r| (
-        r.get("verdict").and_then(|v| v.as_json_str()).unwrap_or(""),
-        r.get("level").and_then(|v| v.as_json_str()).unwrap_or(""),
-        extract_str_arr(r, "traps"),
-        r.get("rewritten_claim").and_then(|v| v.as_json_str()).unwrap_or(""),
-    ));
-    let (v2, l2, t2, rw2) = r2.map_or(("", "", Vec::new(), ""), |r| (
-        r.get("verdict").and_then(|v| v.as_json_str()).unwrap_or(""),
-        r.get("level").and_then(|v| v.as_json_str()).unwrap_or(""),
-        extract_str_arr(r, "traps"),
-        r.get("rewritten_claim").and_then(|v| v.as_json_str()).unwrap_or(""),
-    ));
+    let gv = item.get("expected_verdict").and_then(|v| v.as_json_str()).unwrap_or("").trim();
+    let is_rel = gv == "pass";
+    let e0 = run0.get(iid);
+    let e1 = run1.get(iid);
+    let v0_raw = extract_verdict_str(e0);
+    let v1_raw = extract_verdict_str(e1);
+    let fr = is_rel && (v0_raw != "pass" || v1_raw != "pass");
+    let (Some((v1, l1, t1, rw1)), Some((v2, l2, t2, rw2))) = (
+        extract_sub_fields_strict(e0),
+        extract_sub_fields_strict(e1),
+    ) else {
+        return (false, false, is_rel, fr);
+    };
     let consistent = stat_exam_runs_consistent(v1, l1, &t1, rw1, v2, l2, &t2, rw2);
-    let gv = item.get("expected_verdict").and_then(|v| v.as_json_str()).unwrap_or("");
     let gl = item.get("expected_level").and_then(|v| v.as_json_str()).unwrap_or("");
     let pol = item.get("polarity").and_then(|v| v.as_json_str()).unwrap_or("");
-    let req = extract_str_arr(item, "required_traps");
+    let Some(req) = extract_opt_str_arr_strict(item, "required_traps") else {
+        return (consistent, false, is_rel, fr);
+    };
+    let Some(exc) = extract_opt_str_arr_strict(item, "excluded_traps") else {
+        return (consistent, false, is_rel, fr);
+    };
     let rw_req = item.get("rewrite_required").and_then(|v| v.as_bool()).unwrap_or(false);
-    let ok1 = stat_exam_check_item(gv, gl, pol, &req, rw_req, v1, l1, &t1, rw1);
-    let ok2 = stat_exam_check_item(gv, gl, pol, &req, rw_req, v2, l2, &t2, rw2);
-    (consistent, ok1 && ok2)
+    let ok1 = stat_exam_check_item(gv, gl, pol, &req, rw_req, v1, l1, &t1, rw1)
+        && !exc.iter().any(|ex| t1.iter().any(|t| t.trim().eq_ignore_ascii_case(ex.trim())));
+    let ok2 = stat_exam_check_item(gv, gl, pol, &req, rw_req, v2, l2, &t2, rw2)
+        && !exc.iter().any(|ex| t2.iter().any(|t| t.trim().eq_ignore_ascii_case(ex.trim())));
+    (consistent, ok1 && ok2, is_rel, fr)
 }
 
 /// Increments one of `(pos, neg, multi)` counters by polarity string.
@@ -412,22 +431,30 @@ fn eval_exam_case_v15_runs(case: &JsonVal, run0: &JsonVal, run1: &JsonVal) -> (b
     let cid = case.get("id").and_then(|v| v.as_json_str()).unwrap_or("");
     let exp = case.get("expect");
     let gv = exp.and_then(|e| e.get("verdict")).and_then(|v| v.as_json_str()).unwrap_or("").trim();
+    let is_rel = gv == "pass";
+    let e0 = run0.get(cid);
+    let e1 = run1.get(cid);
+    let v0_raw = extract_verdict_str(e0);
+    let v1_raw = extract_verdict_str(e1);
+    let fr = is_rel && (v0_raw != "pass" || v1_raw != "pass");
+    let fl = !is_rel && (v0_raw == "pass" || v1_raw == "pass");
     let (Some((v1, l1, t1, rw1)), Some((v2, l2, t2, rw2))) = (
-        extract_sub_fields_strict(run0.get(cid)),
-        extract_sub_fields_strict(run1.get(cid)),
+        extract_sub_fields_strict(e0),
+        extract_sub_fields_strict(e1),
     ) else {
-        return (false, false, gv == "pass", gv == "pass", false);
+        return (false, false, is_rel, fr, fl);
     };
     let cons = stat_exam_runs_consistent(v1, l1, &t1, rw1, v2, l2, &t2, rw2);
     let gl = exp.and_then(|e| e.get("level")).and_then(|v| v.as_json_str()).unwrap_or("").trim();
-    let req = exp.map_or_else(Vec::new, |e| extract_str_arr(e, "required_traps"));
-    let exc = exp.map_or_else(Vec::new, |e| extract_str_arr(e, "excluded_traps"));
+    let Some(req) = exp.and_then(|e| extract_opt_str_arr_strict(e, "required_traps")) else {
+        return (cons, false, is_rel, fr, fl);
+    };
+    let Some(exc) = exp.and_then(|e| extract_opt_str_arr_strict(e, "excluded_traps")) else {
+        return (cons, false, is_rel, fr, fl);
+    };
     let rw_req = exp.and_then(|e| e.get("rewrite_required")).and_then(|v| v.as_bool()).unwrap_or(false);
     let ok1 = stat_exam_check_item_v15(gv, gl, &req, &exc, rw_req, v1, l1, &t1, rw1);
     let ok2 = stat_exam_check_item_v15(gv, gl, &req, &exc, rw_req, v2, l2, &t2, rw2);
-    let is_rel = gv == "pass";
-    let fr = is_rel && (v1.trim() != "pass" || v2.trim() != "pass");
-    let fl = !is_rel && (v1.trim() == "pass" || v2.trim() == "pass");
     (cons, ok1 && ok2, is_rel, fr, fl)
 }
 
@@ -485,7 +512,11 @@ fn handle_score_exam_cmd(args: &[String]) -> Option<(bool, String)> {
     let exam_doc = parse_json(&fs::read_to_string(exam_path).ok()?).ok()?;
     let sub_doc = parse_json(&fs::read_to_string(sub_path).ok()?).ok()?;
     let runs = sub_doc.get("runs")?.as_arr()?;
-    if let Some(cases) = exam_doc.get("cases").and_then(|v| v.as_arr()) {
+    if let Some(cases_val) = exam_doc.get("cases") {
+        let Some(cases) = cases_val.as_arr() else {
+            let err = JsonVal::Obj(vec![("ok".into(), JsonVal::Bool(false)), ("reason".into(), JsonVal::Str("INVALID_V15_CASES_NOT_ARRAY".into()))]);
+            return Some((false, serialize_json_iterative(&err)));
+        };
         return Some(score_exam_v15_cases(cases, runs));
     }
     let items = exam_doc.get("items")?.as_arr()?;
@@ -496,14 +527,18 @@ fn handle_score_exam_cmd(args: &[String]) -> Option<(bool, String)> {
         return Some((false, serialize_json_iterative(&err)));
     }
     let (mut pos_ok, mut neg_fb, mut mul_ok, mut inc) = (0usize, 0usize, 0usize, 0usize);
+    let (mut rel_tot, mut fr) = (0usize, 0usize);
     for item in items {
-        let (cons, passed) = eval_exam_item_runs(item, &runs[0], &runs[1]);
+        let (cons, passed, is_rel, f_rej) = eval_exam_item_runs(item, &runs[0], &runs[1]);
         inc += usize::from(!cons);
+        rel_tot += usize::from(is_rel);
+        fr += usize::from(f_rej);
         let pol = item.get("polarity").and_then(|v| v.as_json_str()).unwrap_or("");
         pos_ok += usize::from(pol == "positive" && passed);
         neg_fb += usize::from(pol == "negative" && !passed);
         mul_ok += usize::from(pol == "multi" && passed);
     }
+    let ub95 = if fr == 0 && rel_tot > 0 { 1.0 - 0.05_f64.powf(1.0 / (rel_tot as f64)) } else { 1.0 };
     let ok = pos_ok == 54 && mul_ok == 6 && neg_fb == 0 && inc == 0;
     let out_obj = JsonVal::Obj(vec![
         ("ok".into(), JsonVal::Bool(ok)),
@@ -514,6 +549,9 @@ fn handle_score_exam_cmd(args: &[String]) -> Option<(bool, String)> {
         ("multi_total".into(), JsonVal::Num(6.0)),
         ("neg_false_blocks".into(), JsonVal::Num(neg_fb as f64)),
         ("neg_total".into(), JsonVal::Num(54.0)),
+        ("should_release_total".into(), JsonVal::Num(rel_tot as f64)),
+        ("false_rejects".into(), JsonVal::Num(fr as f64)),
+        ("false_reject_upper95".into(), JsonVal::Num((ub95 * 10000.0).round() / 10000.0)),
         ("inconsistent_runs".into(), JsonVal::Num(inc as f64)),
     ]);
     Some((ok, serialize_json_iterative(&out_obj)))

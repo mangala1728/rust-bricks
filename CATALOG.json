@@ -3,7 +3,7 @@
   "repository": "https://github.com/mangala1728/rust-bricks",
   "standard": "09-contract-boundary",
   "zero_dependencies": true,
-  "total_functions": 1221,
+  "total_functions": 1233,
   "modules": [
     {
       "module": "agent_quota_fallback",
@@ -2305,7 +2305,7 @@
     {
       "module": "decision_systemone",
       "file": "src/decision_systemone.rs",
-      "functions_count": 8,
+      "functions_count": 20,
       "functions": [
         {
           "name": "as_str",
@@ -2345,6 +2345,66 @@
         {
           "name": "parse_config_active_mode",
           "signature": "pub fn parse_config_active_mode(yaml_str: &str) -> &'static str",
+          "outputs": 4
+        },
+        {
+          "name": "tier_label",
+          "signature": "pub fn tier_label(&self) -> &'static str",
+          "outputs": 4
+        },
+        {
+          "name": "tier_policy_thresholds",
+          "signature": "pub fn tier_policy_thresholds(tier: ProjectTier) -> (f64, f64, f64, &'static str)",
+          "outputs": 4
+        },
+        {
+          "name": "detect_project_tier",
+          "signature": "pub fn detect_project_tier(cwd: &str, workspace: &str) -> ProjectTier",
+          "outputs": 4
+        },
+        {
+          "name": "has_risky_verb",
+          "signature": "pub fn has_risky_verb(lower: &str) -> bool",
+          "outputs": 1
+        },
+        {
+          "name": "has_mutating_prefix_flag",
+          "signature": "pub fn has_mutating_prefix_flag(seg: &str) -> bool",
+          "outputs": 1
+        },
+        {
+          "name": "is_safe_readonly_pipeline",
+          "signature": "pub fn is_safe_readonly_pipeline(lower: &str) -> bool",
+          "outputs": 1
+        },
+        {
+          "name": "track1_fast_filter",
+          "signature": "pub fn track1_fast_filter(cmd: &str, tier: ProjectTier) -> Track1Action",
+          "outputs": 3
+        },
+        {
+          "name": "extract_balanced_json_object",
+          "signature": "pub fn extract_balanced_json_object(raw: &str) -> Option<&str>",
+          "outputs": 2
+        },
+        {
+          "name": "extract_json_array_raw",
+          "signature": "pub fn extract_json_array_raw(json_str: &str, key: &str) -> String",
+          "outputs": 1
+        },
+        {
+          "name": "unescape_json_string_hook",
+          "signature": "pub fn unescape_json_string_hook(raw: &str) -> String",
+          "outputs": 1
+        },
+        {
+          "name": "parse_systemone_probs_strict",
+          "signature": "pub fn parse_systemone_probs_strict(json_str: &str) -> (DecisionVerdict, f64, f64, f64, f64)",
+          "outputs": 2
+        },
+        {
+          "name": "decide_track2_verdict",
+          "signature": "pub fn decide_track2_verdict(",
           "outputs": 4
         }
       ]
