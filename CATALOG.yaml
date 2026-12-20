@@ -6,7 +6,7 @@ catalog_version: "1.0.0"
 repository: "https://github.com/mangala1728/rust-bricks"
 standard: "09-contract-boundary"
 zero_dependencies: true
-total_functions: 1219
+total_functions: 1221
 modules:
   - module: "agent_quota_fallback"
     file: "src/agent_quota_fallback.rs"
@@ -6393,7 +6393,7 @@ modules:
           grr: "[1.0e-12..1.0e9]"
   - module: "stat_exam_ledger"
     file: "src/stat_exam_ledger.rs"
-    functions_count: 6
+    functions_count: 8
     architecture_map:
       - "- Role: core/stat_exam_ledger — Pure Rust C13 claim ledger, L-4 canonical receipt hash, and 114-item exam scorer"
       - "- Inputs: Claim triples, CLI args/output JsonVal pairs, 114-item exam vectors & 2-run submissions"
@@ -6418,8 +6418,14 @@ modules:
       - name: "stat_exam_level_code"
         signature: "pub fn stat_exam_level_code(level: &str) -> u8"
         outputs: 3
+      - name: "stat_exam_normalize_traps"
+        signature: "pub fn stat_exam_normalize_traps(traps: &[String]) -> Option<Vec<String>>"
+        outputs: 2
       - name: "stat_exam_check_item"
         signature: "pub fn stat_exam_check_item("
+        outputs: 2
+      - name: "stat_exam_check_item_v15"
+        signature: "pub fn stat_exam_check_item_v15("
         outputs: 2
       - name: "stat_exam_runs_consistent"
         signature: "pub fn stat_exam_runs_consistent("

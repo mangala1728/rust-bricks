@@ -227,4 +227,23 @@ mod tests {
         assert_eq!(stat2g_sequential_triage(15, 15, 0.90, 1.28155157), Some("ACCEPT_LOWER_ABOVE_TAU"));
         assert_eq!(stat2g_sequential_triage(5, 50, 0.90, 1.28155157), Some("REJECT_UPPER_BELOW_TAU"));
     }
+
+    /// @outputs: 1
+    #[test]
+    fn test_stat2g_external_reference_golden_bounds() {
+        let cp_19_20 = stat2g_clopper_pearson_lower(19, 20, 0.05).unwrap_or(0.0);
+        assert!(cp_19_20 > 0.783 && cp_19_20 < 0.785);
+        let cp_10_10 = stat2g_clopper_pearson_lower(10, 10, 0.05).unwrap_or(0.0);
+        assert!((cp_10_10 - 0.05_f64.powf(0.1)).abs() < 1e-6);
+        assert_eq!(stat2g_clopper_pearson_lower(0, 10, 0.05), Some(0.0));
+        let w_lo = stat2g_wilson_onesided_lower(56, 60, 1.64485363).unwrap_or(0.0);
+        assert!(w_lo > 0.858 && w_lo < 0.865);
+        let w_hi = stat2g_wilson_onesided_upper(0, 59, 1.64485363).unwrap_or(1.0);
+        assert!(w_hi > 0.042 && w_hi < 0.045);
+        assert_eq!(stat2g_min_sample_deadlock(0.90, 1.64485363), Some(25));
+        let edr = stat2g_escaped_defect_rate(0.10, 0.05, 0.02).unwrap_or(0.0);
+        assert!((edr - 0.005 / 0.887).abs() < 1e-9);
+        let murphy = stat2g_murphy_exposure(0.01, 100).unwrap_or(0.0);
+        assert!((murphy - (1.0 - 0.99_f64.powi(100))).abs() < 1e-9);
+    }
 }

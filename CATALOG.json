@@ -3,7 +3,7 @@
   "repository": "https://github.com/mangala1728/rust-bricks",
   "standard": "09-contract-boundary",
   "zero_dependencies": true,
-  "total_functions": 1219,
+  "total_functions": 1221,
   "modules": [
     {
       "module": "agent_quota_fallback",
@@ -6635,7 +6635,7 @@
     {
       "module": "stat_exam_ledger",
       "file": "src/stat_exam_ledger.rs",
-      "functions_count": 6,
+      "functions_count": 8,
       "functions": [
         {
           "name": "stat_claim_ledger_register",
@@ -6658,8 +6658,18 @@
           "outputs": 3
         },
         {
+          "name": "stat_exam_normalize_traps",
+          "signature": "pub fn stat_exam_normalize_traps(traps: &[String]) -> Option<Vec<String>>",
+          "outputs": 2
+        },
+        {
           "name": "stat_exam_check_item",
           "signature": "pub fn stat_exam_check_item(",
+          "outputs": 2
+        },
+        {
+          "name": "stat_exam_check_item_v15",
+          "signature": "pub fn stat_exam_check_item_v15(",
           "outputs": 2
         },
         {

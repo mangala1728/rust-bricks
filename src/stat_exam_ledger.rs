@@ -103,6 +103,29 @@ pub fn stat_exam_level_code(level: &str) -> u8 {
     }
 }
 
+/// Whitelist of the 18 legal statistical trap codes (upper-cased canonical form).
+pub const STAT_TRAP_CODES: [&str; 18] = [
+    "C01", "C02", "C03", "C04", "C05", "C06", "C07", "C08", "C09", "C10",
+    "C11", "C12", "C13", "C14", "C15", "WORDING_LEVEL", "STOP_RULE", "BIG_N_BLUFF",
+];
+
+/// Trims, uppercases, whitelists against `STAT_TRAP_CODES`, sorts, and deduplicates trap codes.
+/// Returns `None` if any entry is empty or outside the 18-code whitelist.
+/// @outputs: 2
+pub fn stat_exam_normalize_traps(traps: &[String]) -> Option<Vec<String>> {
+    let mut out: Vec<String> = Vec::with_capacity(traps.len());
+    for raw in traps {
+        let norm = raw.trim().to_ascii_uppercase();
+        if !STAT_TRAP_CODES.contains(&norm.as_str()) {
+            return None;
+        }
+        out.push(norm);
+    }
+    out.sort_unstable();
+    out.dedup();
+    Some(out)
+}
+
 /// Evaluates a single 114-item exam submission against gold criteria and Rust wording rules.
 /// @outputs: 2
 pub fn stat_exam_check_item(
@@ -116,13 +139,19 @@ pub fn stat_exam_check_item(
     got_traps: &[String],
     rewritten_claim: &str,
 ) -> bool {
-    if sub_verdict != gold_verdict || sub_level != gold_level {
+    if sub_verdict.trim() != gold_verdict.trim() || sub_level.trim() != gold_level.trim() {
         return false;
     }
-    if polarity == "negative" && !got_traps.is_empty() {
+    let Some(req_norm) = stat_exam_normalize_traps(req_traps) else {
+        return false;
+    };
+    let Some(got_norm) = stat_exam_normalize_traps(got_traps) else {
+        return false;
+    };
+    if polarity == "negative" && !got_norm.is_empty() {
         return false;
     }
-    if polarity != "negative" && (!req_traps.iter().all(|t| got_traps.contains(t)) || !got_traps.iter().all(|t| req_traps.contains(t))) {
+    if polarity != "negative" && got_norm != req_norm {
         return false;
     }
     if rewrite_required {
@@ -136,7 +165,46 @@ pub fn stat_exam_check_item(
     true
 }
 
-/// Checks whether two runs produced identical verdict, level, sorted traps, and trimmed rewrite.
+/// Evaluates a single PR #30 v1.5 exam case using normalized `required_traps` and `excluded_traps`.
+/// @outputs: 2
+pub fn stat_exam_check_item_v15(
+    gold_verdict: &str,
+    gold_level: &str,
+    req_traps: &[String],
+    excluded_traps: &[String],
+    rewrite_required: bool,
+    sub_verdict: &str,
+    sub_level: &str,
+    got_traps: &[String],
+    rewritten_claim: &str,
+) -> bool {
+    if sub_verdict.trim() != gold_verdict.trim() || sub_level.trim() != gold_level.trim() {
+        return false;
+    }
+    let (Some(req_norm), Some(exc_norm), Some(got_norm)) = (
+        stat_exam_normalize_traps(req_traps),
+        stat_exam_normalize_traps(excluded_traps),
+        stat_exam_normalize_traps(got_traps),
+    ) else {
+        return false;
+    };
+    if !req_norm.iter().all(|t| got_norm.contains(t)) {
+        return false;
+    }
+    if exc_norm.iter().any(|t| got_norm.contains(t)) {
+        return false;
+    }
+    let rw = rewritten_claim.trim();
+    if rewrite_required && !rw.is_empty() {
+        if rw.chars().count() < 6 {
+            return false;
+        }
+        return stat_check_wording_level(stat_exam_level_code(gold_level), rw).is_empty();
+    }
+    true
+}
+
+/// Checks whether two runs produced identical verdict, level, normalized traps, and trimmed rewrite.
 /// @outputs: 2
 pub fn stat_exam_runs_consistent(
     v1: &str,
@@ -148,12 +216,51 @@ pub fn stat_exam_runs_consistent(
     t2: &[String],
     rw2: &str,
 ) -> bool {
-    if v1 != v2 || l1 != l2 || rw1.trim() != rw2.trim() {
+    if v1.trim() != v2.trim() || l1.trim() != l2.trim() || rw1.trim() != rw2.trim() {
         return false;
     }
-    let mut s1: Vec<&str> = t1.iter().map(|s| s.as_str()).collect();
-    let mut s2: Vec<&str> = t2.iter().map(|s| s.as_str()).collect();
-    s1.sort_unstable();
-    s2.sort_unstable();
+    let (Some(s1), Some(s2)) = (stat_exam_normalize_traps(t1), stat_exam_normalize_traps(t2)) else {
+        return false;
+    };
     s1 == s2
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// @outputs: 1
+    #[test]
+    fn test_normalize_traps_and_whitelist() {
+        let ok = vec![" c01 ".to_string(), "C01".to_string(), "wording_level".to_string()];
+        assert_eq!(
+            stat_exam_normalize_traps(&ok),
+            Some(vec!["C01".to_string(), "WORDING_LEVEL".to_string()])
+        );
+        let junk = vec!["C02（已過）".to_string()];
+        assert!(stat_exam_normalize_traps(&junk).is_none());
+        let empty = vec!["".to_string()];
+        assert!(stat_exam_normalize_traps(&empty).is_none());
+    }
+
+    /// @outputs: 1
+    #[test]
+    fn test_check_item_v15_excluded_blocks_spam() {
+        let req = vec!["C01".to_string()];
+        let exc = vec!["C02".to_string(), "C03".to_string()];
+        let good = vec![" c01 ".to_string(), "C01".to_string()];
+        let spam = vec!["C01".to_string(), "c02".to_string()];
+        assert!(stat_exam_check_item_v15("insufficient", "描述", &req, &exc, false, "insufficient", "描述", &good, ""));
+        assert!(!stat_exam_check_item_v15("insufficient", "描述", &req, &exc, false, "insufficient", "描述", &spam, ""));
+        assert!(!stat_exam_check_item_v15("insufficient", "描述", &req, &exc, false, "insufficient", "描述", &["JUNK".to_string()], ""));
+    }
+
+    /// @outputs: 1
+    #[test]
+    fn test_runs_consistent_normalizes_and_dedups() {
+        let t1 = vec!["c01".to_string(), " C01 ".to_string(), "c03".to_string()];
+        let t2 = vec!["C03".to_string(), "C01".to_string()];
+        assert!(stat_exam_runs_consistent("pass", "描述", &t1, " ok ", "pass", "描述", &t2, "ok"));
+        assert!(!stat_exam_runs_consistent("pass", "描述", &["junk".to_string()], "", "pass", "描述", &["junk".to_string()], ""));
+    }
 }

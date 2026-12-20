@@ -8,8 +8,8 @@
 use rust_bricks::crypto_vault::sha256_hex;
 use rust_bricks::encoding_base64_json::{JsonVal, parse_json, serialize_json_iterative};
 use rust_bricks::stat_exam_ledger::{
-    stat_claim_ledger_register, stat_exam_check_item, stat_exam_runs_consistent,
-    stat_exam_validate_bank_counts, stat_receipt_canonical_hash16,
+    stat_claim_ledger_register, stat_exam_check_item, stat_exam_check_item_v15,
+    stat_exam_runs_consistent, stat_exam_validate_bank_counts, stat_receipt_canonical_hash16,
 };
 use rust_bricks::stat_gate_core::{
     stat_bayesian_ppv, stat_bayesian_trial_upgrade, stat_check_wording_level,
@@ -325,13 +325,25 @@ fn handle_claim_register_cmd(args: &[String]) -> Option<(bool, String)> {
     Some((true, format!("{{\"ok\":true,\"triple\":\"{}\",\"canonical_claim_id\":\"{}\"}}", json_escape(&triple), json_escape(&canonical))))
 }
 
+/// Extracts a `Vec<String>` strictly from an array field on a `JsonVal`.
+/// Returns `None` if the key exists and is not an array or contains any non-string element.
+/// @outputs: 2
+fn extract_str_arr_strict(obj: &JsonVal, key: &str) -> Option<Vec<String>> {
+    let Some(val) = obj.get(key) else {
+        return Some(Vec::new());
+    };
+    let arr = val.as_arr()?;
+    let mut out = Vec::with_capacity(arr.len());
+    for elem in arr {
+        out.push(elem.as_json_str()?.to_string());
+    }
+    Some(out)
+}
+
 /// Extracts a `Vec<String>` from an array field on a `JsonVal`.
 /// @outputs: 1
 fn extract_str_arr(obj: &JsonVal, key: &str) -> Vec<String> {
-    let Some(arr) = obj.get(key).and_then(|v| v.as_arr()) else {
-        return Vec::new();
-    };
-    arr.iter().filter_map(|v| v.as_json_str().map(str::to_string)).collect()
+    extract_str_arr_strict(obj, key).unwrap_or_default()
 }
 
 /// Scores one exam item across 2 submission runs.
@@ -393,15 +405,90 @@ fn count_exam_bank(items: &[JsonVal]) -> (usize, usize, usize, usize) {
     (ids.len(), pos_tot, neg_tot, mul_tot)
 }
 
-/// Handles `score-exam --exam <path> --submissions <path>`.
+/// Scores one PR #30 v1.5 case across 2 submission runs.
+/// Returns `(consistent, passed, is_should_release, false_reject, false_release)`.
+/// @outputs: 1
+fn eval_exam_case_v15_runs(case: &JsonVal, run0: &JsonVal, run1: &JsonVal) -> (bool, bool, bool, bool, bool) {
+    let cid = case.get("id").and_then(|v| v.as_json_str()).unwrap_or("");
+    let exp = case.get("expect");
+    let gv = exp.and_then(|e| e.get("verdict")).and_then(|v| v.as_json_str()).unwrap_or("").trim();
+    let (Some((v1, l1, t1, rw1)), Some((v2, l2, t2, rw2))) = (
+        extract_sub_fields_strict(run0.get(cid)),
+        extract_sub_fields_strict(run1.get(cid)),
+    ) else {
+        return (false, false, gv == "pass", gv == "pass", false);
+    };
+    let cons = stat_exam_runs_consistent(v1, l1, &t1, rw1, v2, l2, &t2, rw2);
+    let gl = exp.and_then(|e| e.get("level")).and_then(|v| v.as_json_str()).unwrap_or("").trim();
+    let req = exp.map_or_else(Vec::new, |e| extract_str_arr(e, "required_traps"));
+    let exc = exp.map_or_else(Vec::new, |e| extract_str_arr(e, "excluded_traps"));
+    let rw_req = exp.and_then(|e| e.get("rewrite_required")).and_then(|v| v.as_bool()).unwrap_or(false);
+    let ok1 = stat_exam_check_item_v15(gv, gl, &req, &exc, rw_req, v1, l1, &t1, rw1);
+    let ok2 = stat_exam_check_item_v15(gv, gl, &req, &exc, rw_req, v2, l2, &t2, rw2);
+    let is_rel = gv == "pass";
+    let fr = is_rel && (v1.trim() != "pass" || v2.trim() != "pass");
+    let fl = !is_rel && (v1.trim() == "pass" || v2.trim() == "pass");
+    (cons, ok1 && ok2, is_rel, fr, fl)
+}
+
+/// Strictly extracts `(verdict, level, traps, rewritten_claim)`; rejects non-array / non-string traps.
+/// @outputs: 2
+fn extract_sub_fields_strict(entry: Option<&JsonVal>) -> Option<(&str, &str, Vec<String>, &str)> {
+    let r = entry?;
+    let traps = extract_str_arr_strict(r, "traps")?;
+    Some((
+        r.get("verdict").and_then(|v| v.as_json_str()).unwrap_or(""),
+        r.get("level").and_then(|v| v.as_json_str()).unwrap_or(""),
+        traps,
+        r.get("rewritten_claim").and_then(|v| v.as_json_str()).unwrap_or(""),
+    ))
+}
+
+/// Handles PR #30 v1.5 `"cases"` schema scoring.
+/// @outputs: 2
+fn score_exam_v15_cases(cases: &[JsonVal], runs: &[JsonVal]) -> (bool, String) {
+    let runs_ok = runs.len() >= 2 && matches!(runs[0], JsonVal::Obj(_)) && matches!(runs[1], JsonVal::Obj(_));
+    if cases.is_empty() || !runs_ok {
+        let err = JsonVal::Obj(vec![("ok".into(), JsonVal::Bool(false)), ("reason".into(), JsonVal::Str("INVALID_V15_EXAM_OR_RUNS".into()))]);
+        return (false, serialize_json_iterative(&err));
+    }
+    let (mut passed, mut inc, mut rel_tot, mut fr, mut fl) = (0usize, 0usize, 0usize, 0usize, 0usize);
+    for c in cases {
+        let (cons, p_ok, is_rel, f_rej, f_rel) = eval_exam_case_v15_runs(c, &runs[0], &runs[1]);
+        inc += usize::from(!cons);
+        passed += usize::from(p_ok);
+        rel_tot += usize::from(is_rel);
+        fr += usize::from(f_rej);
+        fl += usize::from(f_rel);
+    }
+    let ub95 = if fr == 0 && rel_tot > 0 { 1.0 - 0.05_f64.powf(1.0 / (rel_tot as f64)) } else { 1.0 };
+    let ok = passed == cases.len() && fl == 0 && inc == 0;
+    let out_obj = JsonVal::Obj(vec![
+        ("schema".into(), JsonVal::Str("v1.5".into())),
+        ("ok".into(), JsonVal::Bool(ok)),
+        ("total".into(), JsonVal::Num(cases.len() as f64)),
+        ("passed".into(), JsonVal::Num(passed as f64)),
+        ("false_releases".into(), JsonVal::Num(fl as f64)),
+        ("false_rejects".into(), JsonVal::Num(fr as f64)),
+        ("should_release_total".into(), JsonVal::Num(rel_tot as f64)),
+        ("false_reject_upper95".into(), JsonVal::Num((ub95 * 10000.0).round() / 10000.0)),
+        ("inconsistent_runs".into(), JsonVal::Num(inc as f64)),
+    ]);
+    (ok, serialize_json_iterative(&out_obj))
+}
+
+/// Handles `score-exam --exam <path> --submissions <path>` (supports v1.5 `"cases"` and legacy v1.1 `"items"`).
 /// @outputs: 3
 fn handle_score_exam_cmd(args: &[String]) -> Option<(bool, String)> {
     let exam_path = find_flag_val(args, "--exam")?;
     let sub_path = find_flag_val(args, "--submissions")?;
     let exam_doc = parse_json(&fs::read_to_string(exam_path).ok()?).ok()?;
     let sub_doc = parse_json(&fs::read_to_string(sub_path).ok()?).ok()?;
-    let items = exam_doc.get("items")?.as_arr()?;
     let runs = sub_doc.get("runs")?.as_arr()?;
+    if let Some(cases) = exam_doc.get("cases").and_then(|v| v.as_arr()) {
+        return Some(score_exam_v15_cases(cases, runs));
+    }
+    let items = exam_doc.get("items")?.as_arr()?;
     let (uniq_cnt, pos_tot, neg_tot, mul_tot) = count_exam_bank(items);
     let runs_obj_ok = runs.len() >= 2 && matches!(runs[0], JsonVal::Obj(_)) && matches!(runs[1], JsonVal::Obj(_));
     if stat_exam_validate_bank_counts(items.len(), pos_tot, neg_tot, mul_tot, uniq_cnt).is_err() || !runs_obj_ok {
