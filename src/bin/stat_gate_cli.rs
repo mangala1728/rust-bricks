@@ -8,7 +8,7 @@
 use rust_bricks::crypto_vault::sha256_hex;
 use rust_bricks::encoding_base64_json::{JsonVal, parse_json, serialize_json_iterative};
 use rust_bricks::stat_exam_ledger::{
-    stat_claim_ledger_register, stat_exam_check_item, stat_exam_check_item_v15,
+    stat_claim_ledger_register, stat_exam_check_item_v15,
     stat_exam_runs_consistent, stat_exam_validate_bank_counts, stat_receipt_canonical_hash16,
 };
 use rust_bricks::stat_gate_core::{
@@ -387,10 +387,12 @@ fn eval_exam_item_runs(item: &JsonVal, run0: &JsonVal, run1: &JsonVal) -> (bool,
         return (consistent, false, is_rel, fr);
     };
     let rw_req = item.get("rewrite_required").and_then(|v| v.as_bool()).unwrap_or(false);
-    let ok1 = stat_exam_check_item(gv, gl, pol, &req, rw_req, v1, l1, &t1, rw1)
-        && !exc.iter().any(|ex| t1.iter().any(|t| t.trim().eq_ignore_ascii_case(ex.trim())));
-    let ok2 = stat_exam_check_item(gv, gl, pol, &req, rw_req, v2, l2, &t2, rw2)
-        && !exc.iter().any(|ex| t2.iter().any(|t| t.trim().eq_ignore_ascii_case(ex.trim())));
+    let ok1 = !(pol == "negative" && !t1.is_empty())
+        && !(rw_req && rw1.trim().is_empty())
+        && stat_exam_check_item_v15(gv, gl, &req, &exc, rw_req, v1, l1, &t1, rw1);
+    let ok2 = !(pol == "negative" && !t2.is_empty())
+        && !(rw_req && rw2.trim().is_empty())
+        && stat_exam_check_item_v15(gv, gl, &req, &exc, rw_req, v2, l2, &t2, rw2);
     (consistent, ok1 && ok2, is_rel, fr)
 }
 
