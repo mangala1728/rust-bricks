@@ -6,7 +6,7 @@ catalog_version: "1.0.0"
 repository: "https://github.com/mangala1728/rust-bricks"
 standard: "09-contract-boundary"
 zero_dependencies: true
-total_functions: 1256
+total_functions: 1261
 modules:
   - module: "agent_quota_fallback"
     file: "src/agent_quota_fallback.rs"
@@ -7088,6 +7088,38 @@ modules:
       - name: "build_character_fewshot_guidance"
         signature: "pub fn build_character_fewshot_guidance("
         outputs: 1
+  - module: "video_comic_layout_geom"
+    file: "src/video_comic_layout_geom.rs"
+    functions_count: 5
+    architecture_map:
+      - "Role: core/video_comic_layout_geom — Zero-dependency pure geometry, Kinsoku line-break, and subtitle CPS bricks."
+      - "Inputs: Rectangles [x, y, w, h], halo px, char slices with [start, end], CJK/ASCII counts, duration_sec."
+      - "Outputs: Validated rectangle booleans, finite overlap area Option<f64>, safe Kinsoku cut index, weighted CPS Option<f64>."
+      - "Invariants: Zero external deps, zero unsafe, zero unwrap/expect/panic, zero recursion, nesting <= 2, Rule R09 @outputs/@domain."
+    functions:
+      - name: "comic_validate_rect"
+        signature: "pub fn comic_validate_rect(r: [f64; 4]) -> bool"
+        outputs: 1
+      - name: "comic_rect_overlap_area"
+        signature: "pub fn comic_rect_overlap_area(a: [f64; 4], b: [f64; 4], halo: f64) -> Option<f64>"
+        outputs: 1
+        domains:
+          halo: "[0.0..1000000.0]"
+      - name: "comic_apply_kinsoku_break"
+        signature: "pub fn comic_apply_kinsoku_break(chars: &[char], start: usize, end: usize) -> usize"
+        outputs: 1
+      - name: "comic_compute_subtitle_cps_weighted"
+        signature: "pub fn comic_compute_subtitle_cps_weighted(cjk_count: usize, ascii_count: usize, duration_sec: f64) -> Option<f64>"
+        outputs: 1
+        domains:
+          cjk_count: "[0..100000]"
+          ascii_count: "[0..100000]"
+          duration_sec: "[0.1..60.0]"
+      - name: "comic_compute_subtitle_cps"
+        signature: "pub fn comic_compute_subtitle_cps(text: &str, duration_sec: f64) -> Option<f64>"
+        outputs: 1
+        domains:
+          duration_sec: "[0.1..60.0]"
   - module: "video_exam_distiller"
     file: "src/video_exam_distiller.rs"
     functions_count: 4

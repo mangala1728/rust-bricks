@@ -240,6 +240,7 @@ pub mod touch_control;
 pub mod ui_tw_grid_core;
 pub mod video_asset_vault;
 pub mod video_character_feedback;
+pub mod video_comic_layout_geom;
 pub mod video_exam_distiller;
 pub mod video_jinyiwei_spc;
 pub mod video_motion_qc;
