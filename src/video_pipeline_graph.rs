@@ -201,6 +201,199 @@ pub fn normalize_clip_tags(
     Some(cleaned)
 }
 
+/// Resource budget contract for a compute action on a unified-memory AI host.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ActionResourceBudget {
+    pub action: &'static str,
+    pub min_free_ram_gib: f64,
+    pub est_peak_ram_gib: f64,
+    pub est_gpu_gtt_gib: f64,
+    pub cpu_threads_ideal: u32,
+    pub cpu_threads_throttled: u32,
+    pub max_start_cpu_c: f64,
+    pub max_start_gpu_busy_pct: f64,
+    pub gpu_heavy: bool,
+    pub needs_comfy_free_first: bool,
+}
+
+/// Point-in-time host telemetry snapshot for preflight gating.
+#[derive(Debug, Clone, PartialEq)]
+pub struct HostTelemetrySnapshot {
+    pub mem_total_gib: f64,
+    pub mem_avail_gib: f64,
+    pub gtt_total_gib: f64,
+    pub gtt_used_gib: f64,
+    pub vram_used_gib: f64,
+    pub gpu_busy_pct: f64,
+    pub cpu_temp_c: f64,
+    pub gpu_temp_c: f64,
+    pub fan1_rpm: Option<u64>,
+    pub load_1m: f64,
+    pub bg_ci_cpu_pct: f64,
+    pub bg_comfy_cpu_pct: f64,
+    pub bg_llm_cpu_pct: f64,
+}
+
+/// Preflight gate verdict (`GO`, `THROTTLE`, or `DEFER`) with reasons.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PreflightDecision {
+    pub verdict: &'static str,
+    pub recommended_cpu_threads: u32,
+    pub should_free_comfy: bool,
+    pub reasons: Vec<String>,
+}
+
+/// @outputs: 1
+pub fn action_resource_budget(action: &str) -> Result<ActionResourceBudget, String> {
+    let key = match action.trim() {
+        "ltx25_q8_uncensored" => "ltx25_q8",
+        "minimax_h3_fl2v_q8_uncensored" => "minimax_h3_fl2v_q8",
+        "minimax_h3_ref2v_q8_uncensored" => "minimax_h3_ref2v_q8",
+        "wan_animate2_distill_bf16" => "wan_animate2_bf16",
+        other => other,
+    };
+    let b = match key {
+        "sd_turbo_smoke" => ActionResourceBudget {
+            action: "sd_turbo_smoke", min_free_ram_gib: 16.0, est_peak_ram_gib: 8.0,
+            est_gpu_gtt_gib: 8.0, cpu_threads_ideal: 8, cpu_threads_throttled: 4,
+            max_start_cpu_c: 82.0, max_start_gpu_busy_pct: 70.0, gpu_heavy: false, needs_comfy_free_first: false,
+        },
+        "qwen_image_21" => ActionResourceBudget {
+            action: "qwen_image_21", min_free_ram_gib: 48.0, est_peak_ram_gib: 34.0,
+            est_gpu_gtt_gib: 34.0, cpu_threads_ideal: 8, cpu_threads_throttled: 4,
+            max_start_cpu_c: 78.0, max_start_gpu_busy_pct: 50.0, gpu_heavy: true, needs_comfy_free_first: false,
+        },
+        "qwen_image_layered" => ActionResourceBudget {
+            action: "qwen_image_layered", min_free_ram_gib: 56.0, est_peak_ram_gib: 42.0,
+            est_gpu_gtt_gib: 42.0, cpu_threads_ideal: 8, cpu_threads_throttled: 4,
+            max_start_cpu_c: 76.0, max_start_gpu_busy_pct: 40.0, gpu_heavy: true, needs_comfy_free_first: false,
+        },
+        "minimax_h3_ref2v_q8" => ActionResourceBudget {
+            action: "minimax_h3_ref2v_q8", min_free_ram_gib: 64.0, est_peak_ram_gib: 46.0,
+            est_gpu_gtt_gib: 46.0, cpu_threads_ideal: 8, cpu_threads_throttled: 4,
+            max_start_cpu_c: 76.0, max_start_gpu_busy_pct: 35.0, gpu_heavy: true, needs_comfy_free_first: false,
+        },
+        "minimax_h3_fl2v_q8" => ActionResourceBudget {
+            action: "minimax_h3_fl2v_q8", min_free_ram_gib: 64.0, est_peak_ram_gib: 48.0,
+            est_gpu_gtt_gib: 48.0, cpu_threads_ideal: 8, cpu_threads_throttled: 4,
+            max_start_cpu_c: 76.0, max_start_gpu_busy_pct: 35.0, gpu_heavy: true, needs_comfy_free_first: false,
+        },
+        "ltx25_q8" => ActionResourceBudget {
+            action: "ltx25_q8", min_free_ram_gib: 72.0, est_peak_ram_gib: 54.0,
+            est_gpu_gtt_gib: 54.0, cpu_threads_ideal: 8, cpu_threads_throttled: 4,
+            max_start_cpu_c: 75.0, max_start_gpu_busy_pct: 35.0, gpu_heavy: true, needs_comfy_free_first: false,
+        },
+        "wan_animate2_bf16" => ActionResourceBudget {
+            action: "wan_animate2_bf16", min_free_ram_gib: 76.0, est_peak_ram_gib: 58.0,
+            est_gpu_gtt_gib: 58.0, cpu_threads_ideal: 8, cpu_threads_throttled: 4,
+            max_start_cpu_c: 75.0, max_start_gpu_busy_pct: 30.0, gpu_heavy: true, needs_comfy_free_first: false,
+        },
+        "hunyuan_avatar_bf16" => ActionResourceBudget {
+            action: "hunyuan_avatar_bf16", min_free_ram_gib: 84.0, est_peak_ram_gib: 62.0,
+            est_gpu_gtt_gib: 56.0, cpu_threads_ideal: 8, cpu_threads_throttled: 4,
+            max_start_cpu_c: 72.0, max_start_gpu_busy_pct: 25.0, gpu_heavy: true, needs_comfy_free_first: true,
+        },
+        "ace_step_music" => ActionResourceBudget {
+            action: "ace_step_music", min_free_ram_gib: 32.0, est_peak_ram_gib: 18.0,
+            est_gpu_gtt_gib: 16.0, cpu_threads_ideal: 8, cpu_threads_throttled: 4,
+            max_start_cpu_c: 78.0, max_start_gpu_busy_pct: 50.0, gpu_heavy: true, needs_comfy_free_first: false,
+        },
+        "vlm_review_qwen4_35b" => ActionResourceBudget {
+            action: "vlm_review_qwen4_35b", min_free_ram_gib: 72.0, est_peak_ram_gib: 53.0,
+            est_gpu_gtt_gib: 53.0, cpu_threads_ideal: 8, cpu_threads_throttled: 4,
+            max_start_cpu_c: 76.0, max_start_gpu_busy_pct: 35.0, gpu_heavy: true, needs_comfy_free_first: true,
+        },
+        "vlm_review_nemochonk_95b" => ActionResourceBudget {
+            action: "vlm_review_nemochonk_95b", min_free_ram_gib: 96.0, est_peak_ram_gib: 72.0,
+            est_gpu_gtt_gib: 72.0, cpu_threads_ideal: 8, cpu_threads_throttled: 4,
+            max_start_cpu_c: 74.0, max_start_gpu_busy_pct: 30.0, gpu_heavy: true, needs_comfy_free_first: true,
+        },
+        "cpu_qc_or_build" => ActionResourceBudget {
+            action: "cpu_qc_or_build", min_free_ram_gib: 12.0, est_peak_ram_gib: 4.0,
+            est_gpu_gtt_gib: 0.0, cpu_threads_ideal: 8, cpu_threads_throttled: 4,
+            max_start_cpu_c: 82.0, max_start_gpu_busy_pct: 100.0, gpu_heavy: false, needs_comfy_free_first: false,
+        },
+        _ => return Err(format!("UNKNOWN_ACTION: {action}")),
+    };
+    Ok(b)
+}
+
+/// @outputs: 1
+fn check_snapshot_domains(s: &HostTelemetrySnapshot) -> Result<(), String> {
+    let ok_mem = s.mem_total_gib.is_finite()
+        && s.mem_avail_gib.is_finite()
+        && (0.0..=1024.0).contains(&s.mem_avail_gib)
+        && (0.0..=1024.0).contains(&s.mem_total_gib);
+    let ok_gtt = s.gtt_total_gib.is_finite()
+        && s.gtt_used_gib.is_finite()
+        && s.vram_used_gib.is_finite()
+        && (0.0..=1024.0).contains(&s.gtt_total_gib)
+        && (0.0..=1024.0).contains(&s.gtt_used_gib)
+        && (0.0..=1024.0).contains(&s.vram_used_gib);
+    let ok_pct = s.gpu_busy_pct.is_finite() && (0.0..=100.0).contains(&s.gpu_busy_pct);
+    let ok_thm = s.cpu_temp_c.is_finite()
+        && s.gpu_temp_c.is_finite()
+        && (0.0..=150.0).contains(&s.cpu_temp_c)
+        && (0.0..=150.0).contains(&s.gpu_temp_c);
+    let ok_load = s.load_1m.is_finite() && (0.0..=256.0).contains(&s.load_1m);
+    let ok_bg = s.bg_ci_cpu_pct.is_finite()
+        && s.bg_comfy_cpu_pct.is_finite()
+        && s.bg_llm_cpu_pct.is_finite()
+        && (0.0..=6400.0).contains(&s.bg_ci_cpu_pct)
+        && (0.0..=6400.0).contains(&s.bg_comfy_cpu_pct)
+        && (0.0..=6400.0).contains(&s.bg_llm_cpu_pct);
+    if ok_mem && ok_gtt && ok_pct && ok_thm && ok_load && ok_bg {
+        Ok(())
+    } else {
+        Err("SNAPSHOT_FIELD_OUT_OF_DOMAIN".to_string())
+    }
+}
+
+/// @outputs: 1
+pub fn evaluate_action_preflight(action: &str, snap: &HostTelemetrySnapshot) -> Result<PreflightDecision, String> {
+    let b = action_resource_budget(action)?;
+    check_snapshot_domains(snap)?;
+    let mut defer_reasons: Vec<String> = Vec::new();
+    let mut throttle_reasons: Vec<String> = Vec::new();
+    let gtt_free = (snap.gtt_total_gib - snap.gtt_used_gib).max(0.0);
+    if snap.mem_avail_gib < b.min_free_ram_gib {
+        defer_reasons.push(format!("LOW_RAM: avail={:.1}GiB < min={:.1}GiB", snap.mem_avail_gib, b.min_free_ram_gib));
+    }
+    if snap.cpu_temp_c >= b.max_start_cpu_c + 6.0 {
+        defer_reasons.push(format!("CPU_TOO_HOT: {:.1}C >= {:.1}C", snap.cpu_temp_c, b.max_start_cpu_c + 6.0));
+    }
+    if snap.gpu_temp_c >= 82.0 {
+        defer_reasons.push(format!("GPU_TOO_HOT: {:.1}C >= 82.0C", snap.gpu_temp_c));
+    }
+    if b.gpu_heavy && snap.gpu_busy_pct > b.max_start_gpu_busy_pct {
+        defer_reasons.push(format!("GPU_BUSY: {:.1}% > {:.1}%", snap.gpu_busy_pct, b.max_start_gpu_busy_pct));
+    }
+    if b.gpu_heavy && gtt_free < b.est_gpu_gtt_gib {
+        defer_reasons.push(format!("LOW_GTT: free={:.1}GiB < need={:.1}GiB", gtt_free, b.est_gpu_gtt_gib));
+    }
+    if snap.cpu_temp_c >= b.max_start_cpu_c {
+        throttle_reasons.push(format!("WARM_CPU: {:.1}C >= {:.1}C", snap.cpu_temp_c, b.max_start_cpu_c));
+    }
+    if snap.bg_ci_cpu_pct >= 40.0 {
+        throttle_reasons.push(format!("LOCAL_CI_BUSY: {:.1}% >= 40.0%", snap.bg_ci_cpu_pct));
+    }
+    if snap.load_1m >= 6.0 {
+        throttle_reasons.push(format!("HIGH_LOAD_1M: {:.2} >= 6.0", snap.load_1m));
+    }
+    if snap.mem_avail_gib < b.min_free_ram_gib + 20.0 {
+        throttle_reasons.push(format!("TIGHT_RAM: avail={:.1}GiB < comfort={:.1}GiB", snap.mem_avail_gib, b.min_free_ram_gib + 20.0));
+    }
+    let should_free_comfy = b.needs_comfy_free_first && snap.gtt_used_gib >= 16.0;
+    if !defer_reasons.is_empty() {
+        defer_reasons.extend(throttle_reasons);
+        return Ok(PreflightDecision { verdict: "DEFER", recommended_cpu_threads: b.cpu_threads_throttled, should_free_comfy, reasons: defer_reasons });
+    }
+    if !throttle_reasons.is_empty() {
+        return Ok(PreflightDecision { verdict: "THROTTLE", recommended_cpu_threads: b.cpu_threads_throttled, should_free_comfy, reasons: throttle_reasons });
+    }
+    Ok(PreflightDecision { verdict: "GO", recommended_cpu_threads: b.cpu_threads_ideal, should_free_comfy, reasons: Vec::new() })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -254,5 +447,46 @@ mod tests {
             ])
         );
         assert!(normalize_clip_tags(&[], "01_anime_combat_magic", 0, 480).is_none());
+    }
+
+    /// @outputs: 1
+    #[test]
+    fn test_action_preflight_go_throttle_defer() {
+        let base = HostTelemetrySnapshot {
+            mem_total_gib: 184.0, mem_avail_gib: 150.0, gtt_total_gib: 160.0,
+            gtt_used_gib: 12.0, vram_used_gib: 4.0, gpu_busy_pct: 5.0,
+            cpu_temp_c: 55.0, gpu_temp_c: 35.0, fan1_rpm: Some(1500),
+            load_1m: 1.2, bg_ci_cpu_pct: 5.0, bg_comfy_cpu_pct: 2.0, bg_llm_cpu_pct: 1.0,
+        };
+        let go = evaluate_action_preflight("minimax_h3_ref2v_q8_uncensored", &base).expect("go");
+        assert_eq!(go.verdict, "GO");
+        assert_eq!(go.recommended_cpu_threads, 8);
+        assert!(!go.should_free_comfy);
+
+        let mut ci_busy = base.clone();
+        ci_busy.bg_ci_cpu_pct = 75.0;
+        let th = evaluate_action_preflight("hunyuan_avatar_bf16", &ci_busy).expect("throttle");
+        assert_eq!(th.verdict, "THROTTLE");
+        assert_eq!(th.recommended_cpu_threads, 4);
+
+        let mut hot = base.clone();
+        hot.cpu_temp_c = 80.5;
+        hot.gtt_used_gib = 20.0;
+        let df = evaluate_action_preflight("hunyuan_avatar_bf16", &hot).expect("defer hot");
+        assert_eq!(df.verdict, "DEFER");
+        assert!(df.should_free_comfy);
+
+        let mut low_ram = base.clone();
+        low_ram.mem_avail_gib = 40.0;
+        assert_eq!(evaluate_action_preflight("ltx25_q8", &low_ram).expect("defer ram").verdict, "DEFER");
+
+        let mut busy_gpu = base.clone();
+        busy_gpu.gpu_busy_pct = 60.0;
+        assert_eq!(evaluate_action_preflight("wan_animate2_bf16", &busy_gpu).expect("defer gpu").verdict, "DEFER");
+
+        assert!(evaluate_action_preflight("nonexistent_engine", &base).is_err());
+        let mut bad = base;
+        bad.gpu_busy_pct = 150.0;
+        assert!(evaluate_action_preflight("ltx25_q8", &bad).is_err());
     }
 }

@@ -6,7 +6,7 @@ catalog_version: "1.0.0"
 repository: "https://github.com/mangala1728/rust-bricks"
 standard: "09-contract-boundary"
 zero_dependencies: true
-total_functions: 1233
+total_functions: 1256
 modules:
   - module: "agent_quota_fallback"
     file: "src/agent_quota_fallback.rs"
@@ -2072,7 +2072,7 @@ modules:
           cloud_cold_ms: "[0.0..600000.0]"
   - module: "decision_systemone"
     file: "src/decision_systemone.rs"
-    functions_count: 20
+    functions_count: 21
     architecture_map:
     functions:
       - name: "as_str"
@@ -2147,10 +2147,18 @@ modules:
         outputs: 1
       - name: "parse_systemone_probs_strict"
         signature: "pub fn parse_systemone_probs_strict(json_str: &str) -> (DecisionVerdict, f64, f64, f64, f64)"
-        outputs: 2
+        outputs: 4
+      - name: "decide_track2_verdict_code"
+        signature: "pub fn decide_track2_verdict_code("
+        outputs: 5
+        domains:
+          conf: "[0.0..1.0]"
+          p_allow: "[0.0..1.0]"
+          p_block: "[0.0..1.0]"
+          p_escalate: "[0.0..1.0]"
       - name: "decide_track2_verdict"
         signature: "pub fn decide_track2_verdict("
-        outputs: 4
+        outputs: 5
         domains:
           conf: "[0.0..1.0]"
           p_allow: "[0.0..1.0]"
@@ -6629,8 +6637,8 @@ modules:
         signature: "pub fn stat2g_clopper_pearson_lower(k: u64, n: u64, alpha: f64) -> Option<f64>"
         outputs: 3
         domains:
-          k: "[0..1999999]"
-          n: "[1..1999999]"
+          k: "[0..999999]"
+          n: "[1..999999]"
           alpha: "[0.0001..0.49]"
       - name: "stat2g_min_sample_deadlock"
         signature: "pub fn stat2g_min_sample_deadlock(tau: f64, z: f64) -> Option<u64>"
@@ -6658,7 +6666,7 @@ modules:
           n_cycle: "[1..1000000000000]"
       - name: "stat2g_evaluate_policy"
         signature: "pub fn stat2g_evaluate_policy("
-        outputs: 6
+        outputs: 7
   - module: "storage_block_geometry"
     file: "src/storage_block_geometry.rs"
     functions_count: 10
@@ -7056,6 +7064,30 @@ modules:
         domains:
           beat_index: "[0..31]"
           total_beats: "[1..32]"
+  - module: "video_character_feedback"
+    file: "src/video_character_feedback.rs"
+    functions_count: 5
+    architecture_map:
+    functions:
+      - name: "normalize_pattern_key"
+        signature: "pub fn normalize_pattern_key(raw: &str) -> Result<String, String>"
+        outputs: 1
+      - name: "classify_feedback_promotion"
+        signature: "pub fn classify_feedback_promotion("
+        outputs: 1
+        domains:
+          repeat_count: "[0..100000]"
+          char_negative_count: "[0..100000]"
+          lora_pos_count: "[0..100000]"
+      - name: "auto_classify_note_category"
+        signature: "pub fn auto_classify_note_category(note: &str) -> &'static str"
+        outputs: 1
+      - name: "merge_prompt_with_bible"
+        signature: "pub fn merge_prompt_with_bible("
+        outputs: 2
+      - name: "build_character_fewshot_guidance"
+        signature: "pub fn build_character_fewshot_guidance("
+        outputs: 1
   - module: "video_exam_distiller"
     file: "src/video_exam_distiller.rs"
     functions_count: 4
@@ -7116,6 +7148,84 @@ modules:
           distinct_prompts: "[0..1000000]"
           total_runs: "[1..1000000000]"
           pass_runs: "[0..1000000000]"
+  - module: "video_motion_qc"
+    file: "src/video_motion_qc.rs"
+    functions_count: 15
+    architecture_map:
+    functions:
+      - name: "analyze_frame_motion_series"
+        signature: "pub fn analyze_frame_motion_series("
+        outputs: 1
+        domains:
+          fps: "[1.0..240.0]"
+          freeze_mad_thresh: "[0.0..50.0]"
+      - name: "compute_non_rigid_motion_score"
+        signature: "pub fn compute_non_rigid_motion_score("
+        outputs: 1
+        domains:
+          block_dx: "[-64.0..64.0]"
+          block_dy: "[-64.0..64.0]"
+      - name: "intent_max_hold_cap"
+        signature: "pub fn intent_max_hold_cap(intent_type: &str) -> Result<f64, String>"
+        outputs: 1
+      - name: "validate_hold_waiver_policy"
+        signature: "pub fn validate_hold_waiver_policy("
+        outputs: 1
+        domains:
+          max_hold_sec: "[0.05..4.0]"
+          actual_hold_sec: "[0.0..60.0]"
+          episode_waived_ratio: "[0.0..1.0]"
+      - name: "evaluate_shot_cadence"
+        signature: "pub fn evaluate_shot_cadence(shot_type: &str, duration_sec: f64) -> Result<(), String>"
+        outputs: 1
+        domains:
+          duration_sec: "[0.1..60.0]"
+      - name: "lint_kinetic_prompt"
+        signature: "pub fn lint_kinetic_prompt(prompt: &str, shot_type: &str) -> Result<Vec<String>, String>"
+        outputs: 1
+      - name: "evaluate_loudness_spec"
+        signature: "pub fn evaluate_loudness_spec(integrated_lufs: f64, true_peak_dbtp: f64) -> Result<(), String>"
+        outputs: 1
+        domains:
+          integrated_lufs: "[-70.0..0.0]"
+          true_peak_dbtp: "[-70.0..12.0]"
+      - name: "genre_ruler_spec"
+        signature: "pub fn genre_ruler_spec(genre: &str) -> Result<GenreRulerSpec, String>"
+        outputs: 1
+      - name: "compute_long_freeze_ratio"
+        signature: "pub fn compute_long_freeze_ratio(segments: &[(f64, f64)], total_dur_sec: f64, min_long_sec: f64) -> Result<f64, String>"
+        outputs: 1
+        domains:
+          total_dur_sec: "[0.001..86400.0]"
+          min_long_sec: "[0.001..60.0]"
+      - name: "measure_center_outer_diff"
+        signature: "pub fn measure_center_outer_diff(prev: &[u8], cur: &[u8]) -> Result<(f64, f64, f64), String>"
+        outputs: 1
+      - name: "median_sorted"
+        signature: "pub fn median_sorted(vals: &[f64]) -> f64"
+        outputs: 1
+      - name: "build_tempo_span"
+        signature: "pub fn build_tempo_span("
+        outputs: 1
+        domains:
+          lo: "[0..1200]"
+          hi: "[1..1200]"
+      - name: "extract_quiet_runs"
+        signature: "pub fn extract_quiet_runs(samples: &[(f64, usize, usize, f64, f64, f64)]) -> Vec<TempoSpan>"
+        outputs: 1
+      - name: "extract_inspect_and_strongest"
+        signature: "pub fn extract_inspect_and_strongest("
+        outputs: 1
+        domains:
+          window_sec: "[0.4..5.0]"
+      - name: "analyze_tempo_frames"
+        signature: "pub fn analyze_tempo_frames("
+        outputs: 1
+        domains:
+          n_frames: "[3..2400]"
+          fps: "[1.0..240.0]"
+          tail_sec: "[0.0..10.0]"
+          window_sec: "[0.4..5.0]"
   - module: "video_msa_runner"
     file: "src/video_msa_runner.rs"
     functions_count: 2
@@ -7215,7 +7325,7 @@ modules:
         outputs: 1
   - module: "video_pipeline_graph"
     file: "src/video_pipeline_graph.rs"
-    functions_count: 8
+    functions_count: 10
     architecture_map:
     functions:
       - name: "detect_loader_kind"
@@ -7247,6 +7357,12 @@ modules:
         domains:
           width: "[1..16384]"
           height: "[1..16384]"
+      - name: "action_resource_budget"
+        signature: "pub fn action_resource_budget(action: &str) -> Result<ActionResourceBudget, String>"
+        outputs: 1
+      - name: "evaluate_action_preflight"
+        signature: "pub fn evaluate_action_preflight(action: &str, snap: &HostTelemetrySnapshot) -> Result<PreflightDecision, String>"
+        outputs: 1
   - module: "video_roundtrip_dtw"
     file: "src/video_roundtrip_dtw.rs"
     functions_count: 5
