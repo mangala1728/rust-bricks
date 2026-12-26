@@ -93,6 +93,9 @@ pub fn comic_apply_kinsoku_break(chars: &[char], start: usize, end: usize) -> us
     let len = chars.len();
     let s = start.min(len);
     let e = end.min(len);
+    if s >= e {
+        return s;
+    }
     if e <= s.saturating_add(1) || e >= len {
         return e;
     }
@@ -187,6 +190,7 @@ mod tests {
         let narrow: Vec<char> = "你！？好".chars().collect();
         assert_eq!(comic_apply_kinsoku_break(&narrow, 0, 2), 2);
         assert_eq!(comic_apply_kinsoku_break(&[], 0, 5), 0);
+        assert_eq!(comic_apply_kinsoku_break(&['a', 'b', 'c', 'd'], 3, 1), 3);
     }
 
     /// @outputs: 1
@@ -272,8 +276,12 @@ mod kani_proofs {
         kani::assume(start <= 8 && end <= 8);
         let cut = comic_apply_kinsoku_break(&chars, start, end);
         assert!(cut <= 6);
-        if start < end && end <= 6 {
-            assert!(cut > start && cut <= end);
+        let s = start.min(6);
+        let e = end.min(6);
+        if s >= e {
+            assert!(cut == s);
+        } else {
+            assert!(cut > s && cut <= e);
         }
     }
 
