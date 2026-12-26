@@ -66,11 +66,11 @@ pub fn stat2g_wilson_onesided_upper(k: u64, n: u64, z: f64) -> Option<f64> {
 
 /// Computes exact one-sided Clopper-Pearson lower bound via bounded bisection on Beta CDF.
 /// @outputs: 3
-/// @domain: k [0..1999999]
-/// @domain: n [1..1999999]
+/// @domain: k [0..999999]
+/// @domain: n [1..999999]
 /// @domain: alpha [0.0001..0.49]
 pub fn stat2g_clopper_pearson_lower(k: u64, n: u64, alpha: f64) -> Option<f64> {
-    if n < 1 || n > 1_999_999 || k > n || !alpha.is_finite() || alpha < 0.0001 || alpha > 0.49 {
+    if n < 1 || n > 999_999 || k > n || !alpha.is_finite() || alpha < 0.0001 || alpha > 0.49 {
         return None;
     }
     if k == 0 {
@@ -112,11 +112,12 @@ pub fn stat2g_escaped_defect_rate(q_raw_bad: f64, fnr: f64, fpr: f64) -> Option<
     {
         return None;
     }
-    let bad_pass = q_raw_bad * fnr;
-    let denom = (1.0 - q_raw_bad) * (1.0 - fpr) + bad_pass;
-    if denom <= 0.0 {
-        return None;
+    let good_pass = (1.0 - q_raw_bad) * (1.0 - fpr);
+    if good_pass == 0.0 {
+        return if q_raw_bad > 0.0 && fnr > 0.0 { Some(1.0) } else { None };
     }
+    let bad_pass = q_raw_bad * fnr;
+    let denom = good_pass + bad_pass;
     Some((bad_pass / denom).clamp(0.0, 1.0))
 }
 
@@ -158,7 +159,7 @@ pub fn stat2g_murphy_exposure(p_fail: f64, n_cycle: u64) -> Option<f64> {
 }
 
 /// Evaluates full 2-Gate policy rules (descriptive exemption, N-split check, Pass@1 requirement, irreversible block).
-/// @outputs: 6
+/// @outputs: 7
 pub fn stat2g_evaluate_policy(
     descriptive_fact: bool,
     n_declared: u64,
@@ -172,6 +173,9 @@ pub fn stat2g_evaluate_policy(
     }
     if descriptive_fact {
         return "EXEMPT_DESCRIPTIVE";
+    }
+    if n_cycle < 1 {
+        return "FAIL_INVALID_CYCLE";
     }
     if n_declared < n_cycle {
         return "FAIL_N_SPLIT_VIOLATION";
@@ -245,5 +249,98 @@ mod tests {
         assert!((edr - 0.005 / 0.887).abs() < 1e-9);
         let murphy = stat2g_murphy_exposure(0.01, 100).unwrap_or(0.0);
         assert!((murphy - (1.0 - 0.99_f64.powi(100))).abs() < 1e-9);
+    }
+
+    /// Regression tests for Experiment A defects Q4, Q5, and Q6.
+    /// @outputs: 1
+    #[test]
+    fn test_exp_a_stat_two_gate_regressions() {
+        // Q4: Clopper-Pearson domain aligned to Beta CDF 1_000_000 cap
+        assert!(stat2g_clopper_pearson_lower(1, 999_999, 0.05).is_some());
+        assert!(stat2g_clopper_pearson_lower(1, 1_000_000, 0.05).is_none());
+        // Q5: escaped defect rate handles subnormal q*FNR when good_pass == 0.0
+        assert_eq!(stat2g_escaped_defect_rate(1e-200, 1e-200, 1.0), Some(1.0));
+        assert_eq!(stat2g_escaped_defect_rate(1.0, 1e-200, 0.5), Some(1.0));
+        assert_eq!(stat2g_escaped_defect_rate(1.0, 0.0, 0.5), None);
+        // Q6: non-descriptive policy rejects n_cycle == 0
+        assert_eq!(stat2g_evaluate_policy(false, 0, 0, false, false, false), "FAIL_INVALID_CYCLE");
+        assert_eq!(stat2g_evaluate_policy(false, 10, 0, false, false, false), "FAIL_INVALID_CYCLE");
+    }
+}
+
+#[cfg(kani)]
+mod kani_proofs {
+    use super::*;
+
+    /// Proves `stat2g_continuous_penalty` rejects invalid inputs and never reduces sigma.
+    /// @outputs: 1
+    #[kani::proof]
+    fn kani_verify_stat2g_continuous_penalty_monotonic() {
+        let (sigma, tol): (f64, f64) = (kani::any(), kani::any());
+        let (sample_n, n_min): (u64, u64) = (kani::any(), kani::any());
+        let raw_log: bool = kani::any();
+        let res = stat2g_continuous_penalty(sigma, tol, sample_n, n_min, raw_log);
+        let valid = sigma.is_finite() && tol.is_finite()
+            && (0.0..=1_000_000.0).contains(&sigma) && (0.0..=1_000_000.0).contains(&tol);
+        if !valid {
+            assert!(res.is_none());
+            return;
+        }
+        let Some((se, sh, pen)) = res else {
+            // @safety-proof: valid domain checked above; Kani asserts unreachable None.
+            assert!(false, "valid input returned None");
+            return;
+        };
+        assert!(se.is_finite() && se >= sigma && sh.is_finite() && sh >= 0.0);
+        if n_min < 30 || !raw_log || sample_n < n_min {
+            assert!(pen);
+        }
+    }
+
+    /// Proves `stat2g_escaped_defect_rate` totality and `[0.0, 1.0]` output bounds for all IEEE-754 inputs.
+    /// @outputs: 1
+    #[kani::proof]
+    fn kani_verify_stat2g_escaped_defect_rate_total() {
+        let (q, fnr, fpr): (f64, f64, f64) = (kani::any(), kani::any(), kani::any());
+        let res = stat2g_escaped_defect_rate(q, fnr, fpr);
+        let valid = q.is_finite() && fnr.is_finite() && fpr.is_finite()
+            && (0.0..=1.0).contains(&q) && (0.0..=1.0).contains(&fnr) && (0.0..=1.0).contains(&fpr);
+        if !valid {
+            assert!(res.is_none());
+            return;
+        }
+        let expect_some = (q > 0.0 && fnr > 0.0) || (q < 1.0 && fpr < 1.0);
+        assert_eq!(res.is_some(), expect_some);
+        if let Some(v) = res {
+            assert!(v.is_finite() && (0.0..=1.0).contains(&v));
+        }
+    }
+
+    /// Proves `stat2g_evaluate_policy` returns exact distinct policy failure codes in priority order.
+    /// @outputs: 1
+    #[kani::proof]
+    fn kani_verify_stat2g_evaluate_policy_zero_cycle_and_irrev() {
+        let desc: bool = kani::any();
+        let (n_decl, n_cyc): (u64, u64) = (kani::any(), kani::any());
+        let (irrev, signoff, retry_np1): (bool, bool, bool) = (kani::any(), kani::any(), kani::any());
+        let b = stat2g_evaluate_policy(desc, n_decl, n_cyc, irrev, signoff, retry_np1).as_bytes();
+        if irrev && !signoff {
+            assert!(b[0] == b'F' && b[5] == b'I' && b[6] == b'R');
+            return;
+        }
+        if desc { assert_eq!(b[0], b'E'); return; }
+        if n_cyc == 0 {
+            assert!(b[0] == b'F' && b[5] == b'I' && b[6] == b'N');
+            return;
+        }
+        if n_decl < n_cyc {
+            assert!(b[0] == b'F' && b[5] == b'N');
+            return;
+        }
+        if retry_np1 {
+            assert!(b[0] == b'F' && b[5] == b'M');
+            return;
+        }
+        assert_eq!(b[0], b'P');
     }
 }

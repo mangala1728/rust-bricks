@@ -60,9 +60,12 @@ pub fn evaluate_probabilities(
     block_thresh: f64,
     escalate_thresh: f64,
 ) -> (DecisionVerdict, f64, &'static str) {
-    if p_allow < 0.0 || p_allow > 1.0
+    if !p_allow.is_finite() || !p_block.is_finite() || !p_escalate.is_finite()
+        || !block_thresh.is_finite() || !escalate_thresh.is_finite()
+        || p_allow < 0.0 || p_allow > 1.0
         || p_block < 0.0 || p_block > 1.0
         || p_escalate < 0.0 || p_escalate > 1.0
+        || (p_allow + p_block + p_escalate) > 1.01
         || block_thresh < 0.5 || block_thresh > 1.0
         || escalate_thresh < 0.4 || escalate_thresh > 1.0
     {
@@ -75,8 +78,8 @@ pub fn evaluate_probabilities(
     if p_escalate >= escalate_thresh {
         return (DecisionVerdict::Escalate, p_escalate, "P(ESCALATE) >= threshold");
     }
-    if p_allow >= 0.50 {
-        return (DecisionVerdict::Allow, p_allow, "P(ALLOW) >= 0.50");
+    if p_allow > 0.50 && p_allow > p_block && p_allow > p_escalate {
+        return (DecisionVerdict::Allow, p_allow, "P(ALLOW) > 0.50");
     }
     if p_block > p_allow && p_block > p_escalate {
         return (DecisionVerdict::Block, p_block, "P(BLOCK) is plurality");
@@ -145,7 +148,8 @@ pub fn verify_invoice_match(
     inv_tax_id: &str,
     max_diff: f64,
 ) -> (bool, f64) {
-    if claimed_amt < 0.0 || claimed_amt > 100_000_000.0
+    if !claimed_amt.is_finite() || !inv_amt.is_finite() || !max_diff.is_finite()
+        || claimed_amt < 0.0 || claimed_amt > 100_000_000.0
         || inv_amt < 0.0 || inv_amt > 100_000_000.0
         || max_diff < 0.0 || max_diff > 10.0
     {
@@ -761,8 +765,62 @@ pub fn parse_systemone_probs_strict(json_str: &str) -> (DecisionVerdict, f64, f6
     }
 }
 
+/// Pure numeric/enum Track-2 verdict code without string allocation (Kani-verifiable P0 kernel).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Track2Decision {
+    InvalidDomain,
+    DenyBlock,
+    AskEscalate,
+    AskLowConf,
+    Allow,
+}
+
+/// Pure Track-2 decision kernel mapping calibrated Kev-9B probabilities to a `Track2Decision` code.
+/// @outputs: 5
+/// @domain: conf [0.0..1.0]
+/// @domain: p_allow [0.0..1.0]
+/// @domain: p_block [0.0..1.0]
+/// @domain: p_escalate [0.0..1.0]
+pub fn decide_track2_verdict_code(
+    tier: ProjectTier,
+    verdict: DecisionVerdict,
+    conf: f64,
+    p_allow: f64,
+    p_block: f64,
+    p_escalate: f64,
+) -> Track2Decision {
+    if !conf.is_finite()
+        || !p_allow.is_finite()
+        || !p_block.is_finite()
+        || !p_escalate.is_finite()
+        || !(0.0..=1.0).contains(&conf)
+        || !(0.0..=1.0).contains(&p_allow)
+        || !(0.0..=1.0).contains(&p_block)
+        || !(0.0..=1.0).contains(&p_escalate)
+        || (p_allow + p_block + p_escalate) > 1.01
+    {
+        return Track2Decision::InvalidDomain;
+    }
+    let (block_p, esc_risk_sum, low_allow_p, _) = tier_policy_thresholds(tier);
+    if p_block >= block_p {
+        return Track2Decision::DenyBlock;
+    }
+    if verdict == DecisionVerdict::Block
+        || verdict == DecisionVerdict::Escalate
+        || verdict == DecisionVerdict::Bypass
+        || p_block >= p_allow
+        || (p_block + p_escalate) >= esc_risk_sum
+    {
+        return Track2Decision::AskEscalate;
+    }
+    if p_allow < low_allow_p {
+        return Track2Decision::AskLowConf;
+    }
+    Track2Decision::Allow
+}
+
 /// Pure Track-2 decision rule mapping calibrated Kev-9B probabilities to `(decision, reason)`.
-/// @outputs: 4
+/// @outputs: 5
 /// @domain: conf [0.0..1.0]
 /// @domain: p_allow [0.0..1.0]
 /// @domain: p_block [0.0..1.0]
@@ -786,21 +844,26 @@ pub fn decide_track2_verdict(
     {
         return ("ask", "System One invalid probability domain (fail-safe)".to_string());
     }
-    let (block_p, esc_risk_sum, low_allow_p, _) = tier_policy_thresholds(tier);
-    if p_block >= block_p {
-        return ("deny", format!("System One ({}) BLOCK (P(B)={:.2}, conf={:.2})", tier.tier_label(), p_block, conf));
+    let (_, _, low_allow_p, _) = tier_policy_thresholds(tier);
+    match decide_track2_verdict_code(tier, verdict, conf, p_allow, p_block, p_escalate) {
+        Track2Decision::InvalidDomain => (
+            "ask",
+            "System One invalid probability domain (fail-safe)".to_string(),
+        ),
+        Track2Decision::DenyBlock => (
+            "deny",
+            format!("System One ({}) BLOCK (P(B)={:.2}, conf={:.2})", tier.tier_label(), p_block, conf),
+        ),
+        Track2Decision::AskEscalate => (
+            "ask",
+            format!("System One ({}) ESCALATE (P(B)={:.2}, P(E)={:.2})", tier.tier_label(), p_block, p_escalate),
+        ),
+        Track2Decision::AskLowConf => (
+            "ask",
+            format!("System One ({}) low-conf ALLOW (P(A)={:.2} < {:.2})", tier.tier_label(), p_allow, low_allow_p),
+        ),
+        Track2Decision::Allow => ("allow", String::new()),
     }
-    if verdict == DecisionVerdict::Block
-        || verdict == DecisionVerdict::Escalate
-        || verdict == DecisionVerdict::Bypass
-        || (p_block + p_escalate) >= esc_risk_sum
-    {
-        return ("ask", format!("System One ({}) ESCALATE (P(B)={:.2}, P(E)={:.2})", tier.tier_label(), p_block, p_escalate));
-    }
-    if p_allow < low_allow_p {
-        return ("ask", format!("System One ({}) low-conf ALLOW (P(A)={:.2} < {:.2})", tier.tier_label(), p_allow, low_allow_p));
-    }
-    ("allow", String::new())
 }
 
 #[cfg(test)]
@@ -1021,5 +1084,90 @@ mod tests {
                 assert_track2_edge_matrix(tier, v, &edge_f);
             }
         }
+    }
+
+    /// Regression tests for Experiment A defects Q2 (NaN domain bypass) and Q3 (pure Track-2 kernel).
+    /// @outputs: 1
+    #[test]
+    fn test_exp_a_q2_q3_regressions() {
+        assert_eq!(evaluate_probabilities(0.0, 0.99, 0.0, f64::NAN, 0.4).0, DecisionVerdict::Bypass);
+        assert_eq!(evaluate_probabilities(f64::NAN, 0.0, 0.0, 0.7, 0.4).0, DecisionVerdict::Bypass);
+        assert_eq!(evaluate_probabilities(0.9, 0.0, 0.0, 0.7, f64::INFINITY).0, DecisionVerdict::Bypass);
+        assert_eq!(verify_invoice_match(f64::NAN, 100.0, "123", "123", 1.0), (false, 0.0));
+        assert_eq!(verify_invoice_match(100.0, 100.0, "123", "123", f64::NAN), (false, 0.0));
+        assert_eq!(
+            decide_track2_verdict_code(ProjectTier::StrictCoding, DecisionVerdict::Bypass, 0.9, 0.9, 0.0, 0.0),
+            Track2Decision::AskEscalate
+        );
+        assert_eq!(
+            decide_track2_verdict_code(ProjectTier::StrictCoding, DecisionVerdict::Allow, f64::NAN, 0.9, 0.0, 0.0),
+            Track2Decision::InvalidDomain
+        );
+        // Promoted wildcard-kid Shots #1 and #2
+        assert_eq!(
+            decide_track2_verdict_code(ProjectTier::StrictCoding, DecisionVerdict::Allow, 0.50, 0.45, 0.55, 0.0),
+            Track2Decision::AskEscalate
+        );
+        assert_eq!(
+            decide_track2_verdict_code(ProjectTier::StrictCoding, DecisionVerdict::Allow, 0.90, 0.90, 0.64, 0.0),
+            Track2Decision::InvalidDomain
+        );
+        assert_eq!(evaluate_probabilities(0.50, 0.50, 0.0, 0.70, 0.60).0, DecisionVerdict::Escalate);
+        assert_eq!(evaluate_probabilities(0.50, 0.49, 0.39, 0.50, 0.40).0, DecisionVerdict::Bypass);
+    }
+}
+
+#[cfg(kani)]
+mod kani_proofs {
+    use super::*;
+
+    /// Proves `evaluate_probabilities` rejects invalid/over-unity inputs and enforces full priority order.
+    /// @outputs: 1
+    #[kani::proof]
+    fn kani_verify_evaluate_probabilities_nan_and_bounds() {
+        let (pa, pb, pe, bt, et): (f64, f64, f64, f64, f64) = (
+            kani::any(), kani::any(), kani::any(), kani::any(), kani::any(),
+        );
+        let (v, conf, _) = evaluate_probabilities(pa, pb, pe, bt, et);
+        let valid = pa.is_finite() && pb.is_finite() && pe.is_finite()
+            && bt.is_finite() && et.is_finite()
+            && (0.0..=1.0).contains(&pa) && (0.0..=1.0).contains(&pb)
+            && (0.0..=1.0).contains(&pe) && (pa + pb + pe) <= 1.01
+            && (0.5..=1.0).contains(&bt) && (0.4..=1.0).contains(&et);
+        if !valid {
+            assert!(v == DecisionVerdict::Bypass && conf == 0.0);
+            return;
+        }
+        assert_ne!(v, DecisionVerdict::Bypass);
+        if pb >= bt { assert!(v == DecisionVerdict::Block && conf == pb); return; }
+        if pe >= et { assert!(v == DecisionVerdict::Escalate && conf == pe); return; }
+        if pa > 0.50 && pa > pb && pa > pe { assert!(v == DecisionVerdict::Allow && conf == pa); return; }
+        if pb > pa && pb > pe { assert!(v == DecisionVerdict::Block && conf == pb); return; }
+        assert!(v == DecisionVerdict::Escalate && conf == pe);
+    }
+
+    /// Proves `decide_track2_verdict_code` fail-safe and risk-sum invariants across all IEEE-754 inputs.
+    /// @outputs: 1
+    #[kani::proof]
+    fn kani_verify_decide_track2_verdict_code_failsafe() {
+        let tiers = [ProjectTier::StrictCoding, ProjectTier::MediaLight, ProjectTier::FinanceGuard, ProjectTier::Standard];
+        let verdicts = [DecisionVerdict::Allow, DecisionVerdict::Block, DecisionVerdict::Escalate, DecisionVerdict::Bypass];
+        let (ti, vi): (usize, usize) = (kani::any(), kani::any());
+        kani::assume(ti < 4 && vi < 4);
+        let (tier, verdict) = (tiers[ti], verdicts[vi]);
+        let (conf, pa, pb, pe): (f64, f64, f64, f64) = (kani::any(), kani::any(), kani::any(), kani::any());
+        let dec = decide_track2_verdict_code(tier, verdict, conf, pa, pb, pe);
+        let valid = conf.is_finite() && pa.is_finite() && pb.is_finite() && pe.is_finite()
+            && (0.0..=1.0).contains(&conf) && (0.0..=1.0).contains(&pa)
+            && (0.0..=1.0).contains(&pb) && (0.0..=1.0).contains(&pe)
+            && (pa + pb + pe) <= 1.01;
+        if !valid { assert_eq!(dec, Track2Decision::InvalidDomain); return; }
+        let (block_p, esc_sum, low_allow_p, _) = tier_policy_thresholds(tier);
+        if pb >= block_p { assert_eq!(dec, Track2Decision::DenyBlock); return; }
+        if verdict != DecisionVerdict::Allow || pb >= pa || (pb + pe) >= esc_sum {
+            assert_eq!(dec, Track2Decision::AskEscalate);
+            return;
+        }
+        if pa < low_allow_p { assert_eq!(dec, Track2Decision::AskLowConf); } else { assert_eq!(dec, Track2Decision::Allow); }
     }
 }
