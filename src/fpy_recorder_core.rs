@@ -104,21 +104,22 @@ fn mask_prefixed_token(
 /// @outputs: 2
 /// @domain: pos [0..1000000]
 fn apply_bearer_step<'a>(rest: &'a str, pos: usize, kinds: &mut Vec<&'static str>, out: &mut String) -> &'a str {
-    if pos > 1_000_000 || pos + 6 > rest.len() {
-        return rest;
+    let Some(end) = pos.checked_add(6) else { return ""; };
+    if pos > 1_000_000 || end > rest.len() || !rest.is_char_boundary(pos) || !rest.is_char_boundary(end) {
+        return rest.get(end..).unwrap_or("");
     }
-    let after_kw = &rest[pos + 6..];
+    let Some(after_kw) = rest.get(end..) else { return rest; };
     let ws_len = after_kw.bytes().take_while(|&b| b == b' ' || b == b'\t').count();
-    let tok_slice = &after_kw[ws_len..];
+    let Some(tok_slice) = after_kw.get(ws_len..) else { return after_kw; };
     let tok_len = tok_slice.bytes().take_while(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.')).count();
     if ws_len >= 1 && tok_len >= 12 {
         out.push_str("[REDACTED:bearer-token]");
         if !kinds.contains(&"bearer-token") {
             kinds.push("bearer-token");
         }
-        return &tok_slice[tok_len..];
+        return tok_slice.get(tok_len..).unwrap_or("");
     }
-    out.push_str(&rest[pos..pos + 6]);
+    out.push_str(rest.get(pos..end).unwrap_or(""));
     after_kw
 }
 
@@ -587,4 +588,28 @@ pub fn fpy_evaluate_proposal_transition(
         return ("provisional_overdue", false);
     }
     ("provisional", false)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// @outputs: 1
+    #[test]
+    fn test_apply_bearer_step_utf8_and_overflow_safe() {
+        let mut kinds = Vec::new();
+        let mut out = String::new();
+        let tail = apply_bearer_step("Bearer abcdefghijkl中文", 0, &mut kinds, &mut out);
+        assert_eq!(out, "[REDACTED:bearer-token]");
+        assert_eq!(tail, "中文");
+        assert_eq!(kinds, vec!["bearer-token"]);
+        let mut out2 = String::new();
+        assert_eq!(apply_bearer_step("中文Bearer abcdefghijkl", 1, &mut kinds, &mut out2), "earer abcdefghijkl");
+        assert_eq!(apply_bearer_step("Bearer abcdefghijkl", usize::MAX, &mut kinds, &mut out2), "");
+        // Regression for Shot 4: pos > 1_000_000 must advance past keyword (no OOM loop)
+        let huge = format!("{}Bearer sk_secret_token_123456", "a".repeat(1_000_001));
+        let mut out3 = String::new();
+        let after = apply_bearer_step(&huge, 1_000_001, &mut kinds, &mut out3);
+        assert!(after.starts_with(" sk_secret_token_123456"));
+    }
 }

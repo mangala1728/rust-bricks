@@ -40,7 +40,8 @@ pub fn sanitize_state_text(text: &str, max_len: usize) -> String {
     }
 
     let mut out = String::with_capacity(max_len + 64);
-    out.push_str(&trimmed[..max_len]);
+    let cut = trimmed.floor_char_boundary(max_len);
+    out.push_str(&trimmed[..cut]);
     out.push_str("\n...[truncated for lightweight decision state]");
     out
 }
@@ -87,7 +88,7 @@ pub fn evaluate_probabilities(
 /// Fast bounded scan to extract verdict choice and confidence from JSON string.
 /// @outputs: 2
 pub fn extract_choice_from_json(json_str: &str) -> (DecisionVerdict, f64) {
-    let limit = json_str.len().min(65536);
+    let limit = json_str.floor_char_boundary(json_str.len().min(65536));
     let slice = &json_str[..limit];
 
     let choice = if slice.contains("\"choice\": \"BLOCK\"")
@@ -229,7 +230,7 @@ pub fn recommend_hardware_mode(
 /// Fast bounded parser to extract active_mode from YAML configuration string.
 /// @outputs: 4
 pub fn parse_config_active_mode(yaml_str: &str) -> &'static str {
-    let limit = yaml_str.len().min(16384);
+    let limit = yaml_str.floor_char_boundary(yaml_str.len().min(16384));
     let slice = &yaml_str[..limit];
 
     if let Some(pos) = slice.find("active_mode:") {
@@ -375,6 +376,10 @@ pub fn has_risky_verb(lower: &str) -> bool {
 /// Checks whether a segment invokes `agy-kit` with an explicitly safe governance/read-only subcommand.
 /// @outputs: 1
 fn is_safe_agy_kit_segment(seg: &str) -> bool {
+    let seg = seg.trim_start();
+    if seg.contains('>') || seg.contains('<') {
+        return false;
+    }
     let Some(first_tok) = seg.split_whitespace().next() else {
         return false;
     };
@@ -941,5 +946,80 @@ mod tests {
         assert!(has_risky_verb("bash</tmp/evil.sh"));
         assert!(has_risky_verb("{rm,-rf,/tmp/x}"));
         assert_eq!(decide_track2_verdict(ProjectTier::Standard, DecisionVerdict::Bypass, 0.9, 0.9, 0.0, 0.0).0, "ask");
+    }
+
+    /// Deterministic SplitMix64 PRNG for zero-dependency boundary fuzzing.
+    /// @outputs: 1
+    /// @domain: state [0..18446744073709551615]
+    fn splitmix64_rb(state: &mut u64) -> u64 {
+        *state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut z = *state;
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        z ^ (z >> 31)
+    }
+
+    /// Verifies Track-2 edge matrix for one `(tier, verdict)` across non-finite/boundary floats.
+    /// @outputs: 1
+    fn assert_track2_edge_matrix(tier: ProjectTier, v: DecisionVerdict, edge_f: &[f64]) {
+        for &f in edge_f {
+            let dec = decide_track2_verdict(tier, v, f, f, f, f).0;
+            if !f.is_finite() || !(0.0..=1.0).contains(&f) {
+                assert_eq!(dec, "ask");
+            } else if v != DecisionVerdict::Allow {
+                assert_ne!(dec, "allow");
+            }
+        }
+    }
+
+    /// Zero-dependency deterministic boundary fuzz suite for Option C (`decision_systemone`).
+    /// @outputs: 1
+    #[test]
+    fn test_deterministic_boundary_fuzz_decision_systemone_option_c() {
+        let zh_trunc = sanitize_state_text(&"中".repeat(40), 100);
+        assert!(zh_trunc.contains("truncated"));
+        let zh_json = format!("{{\"choice\":\"BLOCK\"{}{}", "中".repeat(22000), "}");
+        let _ = extract_choice_from_json(&zh_json);
+        let zh_yaml = format!("{}\nactive_mode: LOCAL_MAX", "中".repeat(6000));
+        let _ = parse_config_active_mode(&zh_yaml);
+        assert!(!is_safe_agy_kit_segment(" agy-kit status > /tmp/out"));
+        assert!(!is_safe_agy_kit_segment("agy-kit status < /tmp/in"));
+
+        let alphabet = [
+            "a", " ", "\"", "\\", "\\u", "\\u003b", "\\u123中", "中", "🚀", "é",
+            "{", "}", "[", "]", ":", ",", "<", ">", "|", ";", "&", "\n", "rm",
+            "agy-kit", "redteam-record", "verdict", "ALLOW", "BLOCK", "ESCALATE",
+        ];
+        let mut seed = 0xD011_100C_CAFE_BABEu64;
+        for _ in 0..2000 {
+            let n = (splitmix64_rb(&mut seed) as usize % 18) + 1;
+            let mut s = String::new();
+            for _ in 0..n {
+                s.push_str(alphabet[splitmix64_rb(&mut seed) as usize % alphabet.len()]);
+            }
+            let _ = sanitize_state_text(&s, 100);
+            let _ = parse_config_active_mode(&s);
+            let _ = extract_choice_from_json(&s);
+            let _ = extract_json_array_raw(&s, "workspacePaths");
+            let _ = unescape_json_string_hook(&s);
+            let off = splitmix64_rb(&mut seed) as usize % (s.len() + 8);
+            let _ = decode_unicode_escape_hook(&s, off);
+            let _ = parse_systemone_probs_strict(&s);
+            let _ = track1_fast_filter(&s, ProjectTier::StrictCoding);
+            let _ = has_risky_verb(&s);
+            let _ = is_safe_readonly_pipeline(&s);
+            if s.contains('<') || s.contains('>') {
+                assert!(!is_safe_agy_kit_segment(&s));
+            }
+        }
+
+        let tiers = [ProjectTier::StrictCoding, ProjectTier::MediaLight, ProjectTier::FinanceGuard, ProjectTier::Standard];
+        let verdicts = [DecisionVerdict::Allow, DecisionVerdict::Block, DecisionVerdict::Escalate, DecisionVerdict::Bypass];
+        let edge_f = [f64::NAN, f64::INFINITY, f64::NEG_INFINITY, -0.0, -0.01, 0.0, 0.33, 0.45, 0.65, 0.70, 1.0, 1.01];
+        for &tier in &tiers {
+            for &v in &verdicts {
+                assert_track2_edge_matrix(tier, v, &edge_f);
+            }
+        }
     }
 }

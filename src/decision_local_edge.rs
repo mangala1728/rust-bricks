@@ -368,8 +368,8 @@ pub fn classify_track1_edit(rel_path: &str, snippet: &str) -> (&'static str, boo
 /// Scans an edit snippet up to 64 KB for common API credential token prefixes.
 /// @outputs: 2
 fn contains_secret_prefix(snippet: &str) -> bool {
-    let limit = snippet.len().min(MAX_SCAN_BYTES);
-    let view = &snippet[..limit];
+    let limit = snippet.floor_char_boundary(snippet.len().min(MAX_SCAN_BYTES));
+    let view = snippet.get(..limit).unwrap_or("");
     let prefixes = ["AIzaSy", "sk-ant-", "gsk_", "ghp_", "AKIA"];
     for p in prefixes {
         if view.contains(p) {
@@ -390,4 +390,19 @@ fn is_eval_or_test_path(low_path: &str) -> bool {
         || low_path.ends_with("_test.rs")
         || low_path.ends_with("governance_gates.rs")
         || low_path.contains("/test_")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// @outputs: 1
+    #[test]
+    fn test_contains_secret_prefix_utf8_64k_boundary() {
+        let mut s = "a".repeat(MAX_SCAN_BYTES - 1);
+        s.push('中');
+        s.push_str("AKIA12345");
+        assert!(!contains_secret_prefix(&s));
+        assert!(contains_secret_prefix("prefix ghp_example"));
+    }
 }
