@@ -7157,6 +7157,7 @@ modules:
         signature: "pub fn analyze_frame_motion_series("
         outputs: 1
         domains:
+          n_frames: "[3..2400]"
           fps: "[1.0..240.0]"
           freeze_mad_thresh: "[0.0..50.0]"
       - name: "compute_non_rigid_motion_score"
