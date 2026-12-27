@@ -247,6 +247,7 @@ pub mod video_msa_runner;
 pub mod video_mvp_ladder;
 pub mod video_optical_cpk;
 pub mod video_p05_blackboard;
+pub mod video_p76_tools;
 pub mod video_pipeline_graph;
 pub mod video_roundtrip_dtw;
 pub mod vision_camera_calibration_pnp;

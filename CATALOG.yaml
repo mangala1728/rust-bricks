@@ -6,7 +6,7 @@ catalog_version: "1.0.0"
 repository: "https://github.com/mangala1728/rust-bricks"
 standard: "09-contract-boundary"
 zero_dependencies: true
-total_functions: 1256
+total_functions: 1262
 modules:
   - module: "agent_quota_fallback"
     file: "src/agent_quota_fallback.rs"
@@ -7323,6 +7323,50 @@ modules:
       - name: "parse_evidence_rel_path"
         signature: "pub fn parse_evidence_rel_path(url_path: &str) -> Option<(&str, &str)>"
         outputs: 1
+  - module: "video_p76_tools"
+    file: "src/video_p76_tools.rs"
+    functions_count: 6
+    architecture_map:
+      - "Role: core/video_p76_tools — Zero-dependency pure algorithm bricks extracted from line-mv, vertical-slicer, and cad-diff."
+      - "Inputs: Complex/PCM audio buffers, SRT subtitle text, silence intervals, RMS curves, ASCII DXF text, and RGB24 frame buffers."
+      - "Outputs: FFT spectra, BeatGrid, SrtCue slices, HighlightWindow picks, DxfEntity records with canonical JSON signatures, and redline RGB diffs."
+      - "Invariants: Zero external deps, zero unsafe, zero unwrap/expect/panic, zero static mut, zero recursion, nesting <= 2, fn lines <= 60, Rule R09 @outputs/@domain."
+    functions:
+      - name: "fft_radix2"
+        signature: "pub fn fft_radix2(buf: &mut [(f64, f64)]) -> Result<(), String>"
+        outputs: 1
+        domains:
+          buf_len: "[2..65536]"
+      - name: "analyze_beat_samples"
+        signature: "pub fn analyze_beat_samples(samples: &[f32], sr: u32, duration_sec: f64) -> Result<BeatGrid, String>"
+        outputs: 1
+        domains:
+          sr: "[8000..48000]"
+          duration_sec: "[1.0..600.0]"
+      - name: "parse_srt_text"
+        signature: "pub fn parse_srt_text(raw: &str) -> Result<Vec<SrtCue>, String>"
+        outputs: 1
+        domains:
+          raw_bytes: "[0..4194304]"
+      - name: "select_highlight_windows"
+        signature: "pub fn select_highlight_windows(total_dur: f64, cues: &[SrtCue], silences: &[(f64, f64)], rms: &[f64], top_k: usize, min_sec: f64, max_sec: f64) -> Result<Vec<HighlightWindow>, String>"
+        outputs: 1
+        domains:
+          total_dur: "[0.1..86400.0]"
+          top_k: "[1..10]"
+          min_sec: "[2.0..90.0]"
+          max_sec: "[2.0..90.0]"
+      - name: "parse_dxf_entities_str"
+        signature: "pub fn parse_dxf_entities_str(raw: &str, tol: f64) -> Result<Vec<DxfEntity>, String>"
+        outputs: 1
+        domains:
+          tol: "[0.000001..10.0]"
+      - name: "compute_redline_rgb"
+        signature: "pub fn compute_redline_rgb(old_rgb: &[u8], new_rgb: &[u8], w: usize, h: usize) -> (Vec<u8>, f64)"
+        outputs: 1
+        domains:
+          w: "[1..8192]"
+          h: "[1..8192]"
   - module: "video_pipeline_graph"
     file: "src/video_pipeline_graph.rs"
     functions_count: 10
