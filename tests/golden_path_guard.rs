@@ -1,0 +1,64 @@
+// 本檔由 cloud_farmer 依 specs/path_guard.md 的 ```golden 區塊自動產生：預期值只能改規格書，不得手改本檔。
+use rust_bricks::path_guard::*;
+
+#[test]
+fn golden_vectors_from_spec() {
+    assert!(strip_trailing_path_markers(std::path::Path::new("/tmp/sym/")).as_os_str() == std::ffi::OsStr::new(&"/tmp/sym".replace('/', std::path::MAIN_SEPARATOR_STR)), "spec golden vector #1");
+    assert!(strip_trailing_path_markers(std::path::Path::new("/tmp/sym///")).as_os_str() == std::ffi::OsStr::new(&"/tmp/sym".replace('/', std::path::MAIN_SEPARATOR_STR)), "spec golden vector #2");
+    assert!(strip_trailing_path_markers(std::path::Path::new("/tmp/sym/.")).as_os_str() == std::ffi::OsStr::new(&"/tmp/sym".replace('/', std::path::MAIN_SEPARATOR_STR)), "spec golden vector #3");
+    assert!(strip_trailing_path_markers(std::path::Path::new("/tmp/sym/././")).as_os_str() == std::ffi::OsStr::new(&"/tmp/sym".replace('/', std::path::MAIN_SEPARATOR_STR)), "spec golden vector #4");
+    assert!(strip_trailing_path_markers(std::path::Path::new("/")).as_os_str() == std::ffi::OsStr::new(std::path::MAIN_SEPARATOR_STR), "spec golden vector #5");
+    assert!(strip_trailing_path_markers(std::path::Path::new("/.")).as_os_str() == std::ffi::OsStr::new(std::path::MAIN_SEPARATOR_STR), "spec golden vector #6");
+    assert!(strip_trailing_path_markers(std::path::Path::new(".")).as_os_str() == std::ffi::OsStr::new("."), "spec golden vector #7");
+    assert!(strip_trailing_path_markers(std::path::Path::new("./")).as_os_str() == std::ffi::OsStr::new("."), "spec golden vector #8");
+    assert!(strip_trailing_path_markers(std::path::Path::new("sym/.")).as_os_str() == std::ffi::OsStr::new("sym"), "spec golden vector #9");
+    assert!(strip_trailing_path_markers(std::path::Path::new("dir/shot01..v2.mp4")).as_os_str() == std::ffi::OsStr::new(&"dir/shot01..v2.mp4".replace('/', std::path::MAIN_SEPARATOR_STR)), "spec golden vector #10");
+    assert!(strip_trailing_path_markers(std::path::Path::new("dir/a.")).as_os_str() == std::ffi::OsStr::new(&"dir/a.".replace('/', std::path::MAIN_SEPARATOR_STR)), "spec golden vector #11");
+    assert!(strip_trailing_path_markers(std::path::Path::new("dir/.hidden")).as_os_str() == std::ffi::OsStr::new(&"dir/.hidden".replace('/', std::path::MAIN_SEPARATOR_STR)), "spec golden vector #12");
+    assert!(strip_trailing_path_markers(std::path::Path::new("dir/..")).as_os_str() == std::ffi::OsStr::new(&"dir/..".replace('/', std::path::MAIN_SEPARATOR_STR)), "spec golden vector #13");
+    assert!(strip_trailing_path_markers(std::path::Path::new("")).as_os_str() == std::ffi::OsStr::new(""), "spec golden vector #14");
+    assert!(has_parent_dir(std::path::Path::new("shot01..v2.mp4")) == false, "spec golden vector #15");
+    assert!(has_parent_dir(std::path::Path::new("a/b..c/d")) == false, "spec golden vector #16");
+    assert!(has_parent_dir(std::path::Path::new("..hidden")) == false, "spec golden vector #17");
+    assert!(has_parent_dir(std::path::Path::new("")) == false, "spec golden vector #18");
+    assert!(has_parent_dir(std::path::Path::new("..")) == true, "spec golden vector #19");
+    assert!(has_parent_dir(std::path::Path::new("../secret")) == true, "spec golden vector #20");
+    assert!(has_parent_dir(std::path::Path::new("a/../b")) == true, "spec golden vector #21");
+    assert!(has_parent_dir(std::path::Path::new("a/..")) == true, "spec golden vector #22");
+    assert!(reject_symlink_strict(std::path::Path::new("")).is_err(), "spec golden vector #23");
+    assert!(reject_symlink_strict(std::path::Path::new("bad\0path")).is_err(), "spec golden vector #24");
+    assert!(reject_symlink_strict(std::path::Path::new("..")).is_err(), "spec golden vector #25");
+    assert!(reject_symlink_strict(std::path::Path::new("/tmp/sym/..")).is_err(), "spec golden vector #26");
+    assert!(reject_symlink_strict(std::path::Path::new("/tmp/sym/../secret.txt")).is_err(), "spec golden vector #27");
+    assert!(reject_symlink_strict(&std::env::temp_dir()).is_ok(), "spec golden vector #28");
+    assert!(resolve_under_root(&std::env::temp_dir(), std::path::Path::new("")).is_err(), "spec golden vector #29");
+    assert!(resolve_under_root(&std::env::temp_dir(), std::path::Path::new(".")).is_err(), "spec golden vector #30");
+    assert!(resolve_under_root(&std::env::temp_dir(), std::path::Path::new("/etc/passwd")).is_err(), "spec golden vector #31");
+    assert!(resolve_under_root(&std::env::temp_dir(), std::path::Path::new("../escape")).is_err(), "spec golden vector #32");
+    assert!(resolve_under_root(&std::env::temp_dir(), std::path::Path::new(&format!("{}ok.txt", "a/".repeat(255)))).is_ok(), "spec golden vector #33");
+    assert!(resolve_under_root(&std::env::temp_dir(), std::path::Path::new(&format!("{}ok.txt", "a/".repeat(256)))).is_err(), "spec golden vector #34");
+    assert!(resolve_under_root(&std::env::temp_dir(), std::path::Path::new(&format!("{}ok.txt", "./".repeat(300)))).is_err(), "spec golden vector #35");
+    assert!(resolve_under_root(&std::env::temp_dir(), std::path::Path::new("shot01..v2.mp4")).is_ok(), "spec golden vector #36");
+    let _pg_nonce = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+    let _pg_base = std::env::temp_dir().join(format!("rb_pg_golden_{}_{}", std::process::id(), _pg_nonce));
+    let _pg_dir_ok = std::fs::create_dir_all(_pg_base.join("real")).is_ok();
+    let _pg_file_name = "shot01..v2.mp4";
+    let _pg_wrote = std::fs::write(_pg_base.join(_pg_file_name), b"ok").is_ok();
+    let mut _pg_slash_os = std::ffi::OsString::from(_pg_file_name);
+    _pg_slash_os.push(std::path::MAIN_SEPARATOR_STR);
+    let mut _pg_dot_os = std::ffi::OsString::from(_pg_file_name);
+    _pg_dot_os.push(std::path::MAIN_SEPARATOR_STR);
+    _pg_dot_os.push(".");
+    assert!(_pg_dir_ok && _pg_wrote && resolve_under_root(&_pg_base, std::path::Path::new(&_pg_slash_os)).is_err(), "spec golden vector #37");
+    assert!(_pg_dir_ok && _pg_wrote && resolve_under_root(&_pg_base, std::path::Path::new(&_pg_dot_os)).is_err(), "spec golden vector #38");
+    assert!(_pg_dir_ok && _pg_wrote && resolve_under_root(&_pg_base, std::path::Path::new("shot01..v2.mp4/nonexistent_child.txt")).is_err(), "spec golden vector #39");
+    let _pg_sym_dir = _pg_base.join("sym_dir");
+    let _pg_sym_dang = _pg_base.join("sym_dangling");
+    let _pg_ln_ok = !cfg!(unix) || (std::process::Command::new("ln").arg("-s").arg(_pg_base.join("real")).arg(&_pg_sym_dir).status().map(|s| s.success()).unwrap_or(false) && std::process::Command::new("ln").arg("-s").arg(_pg_base.join("missing")).arg(&_pg_sym_dang).status().map(|s| s.success()).unwrap_or(false));
+    let mut _pg_sym_slash = _pg_sym_dir.clone().into_os_string();
+    _pg_sym_slash.push("/");
+    let mut _pg_sym_dot = _pg_sym_dir.clone().into_os_string();
+    _pg_sym_dot.push("/.");
+    assert!(!cfg!(unix) || (_pg_ln_ok && reject_symlink_strict(&_pg_sym_dir).is_err() && reject_symlink_strict(std::path::Path::new(&_pg_sym_slash)).is_err() && reject_symlink_strict(std::path::Path::new(&_pg_sym_dot)).is_err() && reject_symlink_strict(&_pg_sym_dang).is_err() && resolve_under_root(&_pg_base, std::path::Path::new("sym_dir/child.txt")).is_err()), "spec golden vector #40");
+    let _ = std::fs::remove_dir_all(&_pg_base);
+}

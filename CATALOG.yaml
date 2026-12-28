@@ -6,7 +6,7 @@ catalog_version: "1.0.0"
 repository: "https://github.com/mangala1728/rust-bricks"
 standard: "09-contract-boundary"
 zero_dependencies: true
-total_functions: 1256
+total_functions: 1275
 modules:
   - module: "agent_quota_fallback"
     file: "src/agent_quota_fallback.rs"
@@ -4284,6 +4284,22 @@ modules:
         outputs: 1
         domains:
           pf: "[0..0xFF]"
+  - module: "js_dom_xss_scan"
+    file: "src/js_dom_xss_scan.rs"
+    functions_count: 3
+    architecture_map:
+    functions:
+      - name: "is_js_regex_start"
+        signature: "pub fn is_js_regex_start(bytes: &[u8], idx: usize) -> bool"
+        outputs: 2
+        domains:
+          idx: "[0..5242880]"
+      - name: "strip_js_comments_and_quotes"
+        signature: "pub fn strip_js_comments_and_quotes(js: &str) -> String"
+        outputs: 1
+      - name: "find_dom_xss_sinks"
+        signature: "pub fn find_dom_xss_sinks(js: &str) -> Vec<(usize, String)>"
+        outputs: 1
   - module: "json_repair"
     file: "src/json_repair.rs"
     functions_count: 7
@@ -4974,6 +4990,27 @@ modules:
       - name: "adler32_pcm16_le"
         signature: "pub fn adler32_pcm16_le(samples: &[i16]) -> u32"
         outputs: 1
+  - module: "path_guard"
+    file: "src/path_guard.rs"
+    functions_count: 4
+    architecture_map:
+      - "Role: core/path_guard — POSIX 路徑與 Symlink 嚴格防護（剝尾端 `/` 與 `/.`、`Component::ParentDir` 檢查、越界解析）。"
+      - "Inputs: 根目錄與目標路徑切片 `&Path`。"
+      - "Outputs: 規範化路徑 `PathBuf`、穿越布林值、嚴格安全檢查結果 `Result<(), String>` 或 `Result<PathBuf, String>`。"
+      - "Invariants: 零外部依賴、零全域可變狀態、無遞迴、單一函式 <= 60 行、巢狀深度 <= 2、零 unproved unwrap/unsafe。"
+    functions:
+      - name: "strip_trailing_path_markers"
+        signature: "pub fn strip_trailing_path_markers(path: &Path) -> PathBuf"
+        outputs: 1
+      - name: "has_parent_dir"
+        signature: "pub fn has_parent_dir(path: &Path) -> bool"
+        outputs: 2
+      - name: "reject_symlink_strict"
+        signature: "pub fn reject_symlink_strict(path: &Path) -> Result<(), String>"
+        outputs: 2
+      - name: "resolve_under_root"
+        signature: "pub fn resolve_under_root(root: &Path, rel: &Path) -> Result<PathBuf, String>"
+        outputs: 2
   - module: "pcb_cad_fem"
     file: "src/pcb_cad_fem.rs"
     functions_count: 5
@@ -6876,6 +6913,41 @@ modules:
       - name: "verify_append_only"
         signature: "pub fn verify_append_only(old_text: &str, new_text: &str) -> (bool, Option<usize>)"
         outputs: 2
+  - module: "terminal_sanitize"
+    file: "src/terminal_sanitize.rs"
+    functions_count: 7
+    architecture_map:
+      - "- Role: core/terminal_sanitize — 終端／Markdown／JSON 安全消毒狀態機、Bidi 防護與嚴格有界 UTF-8 解碼純演算法積木"
+      - "- Inputs: 任意字串切片 &str、有界讀取位元組 &[u8] 與截斷旗標 bool"
+      - "- Outputs: 淨化字串 String、正規化鍵值 String、字元安全布林、嚴格解碼 Result<&str, &'static str>"
+      - "- Invariants: 零外部依賴、零檔案 I/O、零全域可變狀態、零遞迴、巢狀深度 <= 2、單函式 <= 60 行、資料層消毒與顯示層 Markdown 跳脫徹底解耦、零 unwrap/expect/panic/unsafe"
+      - "- Known Non-Goals:"
+      - "- `sanitize_md_cell` 針對純文字 Markdown 表格防破版，不轉義 `<`/`>`/`&` HTML 標籤（送入 raw-HTML 渲染器須另行 HTML escaping）。"
+      - "- `json_escape` 依 RFC 8259 並轉義 `U+2028`/`U+2029`；嵌入 HTML `<script>` 標籤時呼叫端須另轉義 `</script>`。"
+      - "- `decode_strict_utf8` 假設有界讀取緩衝長度 `>= 4` bytes（`< 4` 且全為未完尾碼時回傳 `Ok(\"\")`）。"
+      - "- 2/3-byte ISO-2022 字集切換序列（如 `ESC(B`）不納入 4 狀態機。"
+    functions:
+      - name: "strip_invisible_format_chars"
+        signature: "pub fn strip_invisible_format_chars(s: &str) -> String"
+        outputs: 1
+      - name: "normalize_display_key"
+        signature: "pub fn normalize_display_key(name: &str) -> String"
+        outputs: 1
+      - name: "is_unsafe_display_char"
+        signature: "pub fn is_unsafe_display_char(ch: char) -> bool"
+        outputs: 2
+      - name: "sanitize_reason_token"
+        signature: "pub fn sanitize_reason_token(s: &str) -> String"
+        outputs: 1
+      - name: "sanitize_md_cell"
+        signature: "pub fn sanitize_md_cell(s: &str) -> String"
+        outputs: 1
+      - name: "json_escape"
+        signature: "pub fn json_escape(s: &str) -> String"
+        outputs: 1
+      - name: "decode_strict_utf8"
+        signature: "pub fn decode_strict_utf8(raw_bytes: &[u8], was_truncated: bool) -> Result<&str, &'static str>"
+        outputs: 2
   - module: "text_cleaner"
     file: "src/text_cleaner.rs"
     functions_count: 4
@@ -6962,6 +7034,30 @@ modules:
         domains:
           voltage_v: "[-10000.0..10000.0]"
           current_a: "[-1000.0..1000.0]"
+  - module: "token_policy"
+    file: "src/token_policy.rs"
+    functions_count: 5
+    architecture_map:
+      - "Role: core/token_policy — Unicode 隱形/組合附標剝除、豁免詞切段防拼詞、防 Scunthorpe 短詞精準/長詞子字串政策比對。"
+      - "Inputs: 待檢查字串切片、豁免詞清單、短詞精準名單、長詞子字串名單。"
+      - "Outputs: 消毒後字串、折疊詞元、未豁免切片清單、命中規則字串 `Option<String>`。"
+      - "Invariants: 零外部依賴、零全域可變狀態、無遞迴、單一函式 <= 60 行、巢狀深度 <= 2、零 unproved unwrap/unsafe。"
+    functions:
+      - name: "strip_invisibles_and_combining"
+        signature: "pub fn strip_invisibles_and_combining(s: &str) -> String"
+        outputs: 1
+      - name: "collapse_alnum_lower"
+        signature: "pub fn collapse_alnum_lower(s: &str) -> String"
+        outputs: 1
+      - name: "split_exempt_segments<'a>"
+        signature: "pub fn split_exempt_segments<'a>(cleaned_lower: &'a str, exemptions: &[&str]) -> Vec<&'a str>"
+        outputs: 2
+      - name: "match_policy_token"
+        signature: "pub fn match_policy_token(collapsed_token: &str, exact_short: &[&str], substr_long: &[&str]) -> Option<String>"
+        outputs: 2
+      - name: "scan_text_policy"
+        signature: "pub fn scan_text_policy(text: &str, exemptions: &[&str], exact_short: &[&str], substr_long: &[&str]) -> Option<String>"
+        outputs: 2
   - module: "touch_control"
     file: "src/touch_control.rs"
     functions_count: 4

@@ -215,8 +215,8 @@ fn extract_json_str_field(obj_slice: &str, key: &str) -> Option<String> {
     Some(val)
 }
 
-/// Parses a strict JSON number token (supports scientific notation, rejects leading `+`).
-/// @outputs: 3
+/// Parses a strict JSON number token (supports scientific notation, rejects leading `+` or trailing garbage).
+/// @outputs: 4
 fn parse_strict_json_f64(tail: &str) -> Option<f64> {
     if tail.starts_with('+') {
         return None;
@@ -227,6 +227,12 @@ fn parse_strict_json_f64(tail: &str) -> Option<f64> {
         .collect();
     if token.is_empty() {
         return None;
+    }
+    let rest = &tail[token.len()..];
+    if let Some(next_b) = rest.as_bytes().first() {
+        if !next_b.is_ascii_whitespace() && !matches!(next_b, b',' | b'}' | b']') {
+            return None;
+        }
     }
     let v = token.parse::<f64>().ok()?;
     if v.is_finite() { Some(v) } else { None }
@@ -374,8 +380,8 @@ pub fn build_stitch_decal_svg(
     let scale = ((size_px - 2 * pad_px) as f64) / span;
     let cx = ((min_x as f64) + (max_x as f64)) * 0.5;
     let cy = ((min_y as f64) + (max_y as f64)) * 0.5;
-    let stroke_px = ((yarn_width_01mm as f64) * scale).max(2.5);
-    let inner_px = (stroke_px * 0.55).max(1.2);
+    let stroke_px = ((yarn_width_01mm as f64) * scale).clamp(2.5, 512.0);
+    let inner_px = (stroke_px * 0.55).clamp(1.2, 512.0);
     let half = (size_px as f64) * 0.5;
 
     let mut svg = String::with_capacity(limit * 64 + 256);
@@ -421,7 +427,7 @@ pub fn build_texturecraft_batch_json(
         let dn_esc = escape_json_str(dn);
         let _ = write!(
             decal_steps,
-            ",\n    {{\"id\":\"resource.import\",\"params\":{{\"path\":\"{}\"}}}},\n    {{\"id\":\"layer.add.decal\",\"params\":{{\"name\":\"embroidery_motif\",\"image\":\"{}\",\"channel\":\"baseColor\",\"position\":[0.0,0.0,19.0],\"normal\":[0.0,0.0,1.0],\"up\":[0.0,1.0,0.0],\"size\":[85.0,85.0],\"depth\":12.0}}}}",
+            ",\n    {{\"id\":\"resource.import\",\"params\":{{\"path\":\"{}\"}}}},\n    {{\"id\":\"layer.add.decal\",\"params\":{{\"name\":\"embroidery_motif\",\"image\":\"{}\",\"channel\":\"baseColor\",\"position\":[0.0,0.0,19.0],\"normal\":[0.0,0.0,1.0],\"up\":[0.0,1.0,0.0],\"size\":[85.0,85.0],\"depth\":16.0}}}}",
             dp_esc, dn_esc
         );
     }
@@ -483,8 +489,14 @@ mod tests {
         assert!(parse_mcmat_json(r#"{"fabric_ref":"canvas","base_color_rgb":[+10,20,30]}"#).is_err());
         assert!(parse_mcmat_json(r#"{"fabric_ref":"canvas","base_color_rgb":[10,20,30],"broken":[1,2}"#).is_err());
 
-        // SH-15: i32 arithmetic overflow in decal SVG bounds
+        // SH-15: i32 arithmetic overflow in decal SVG bounds & tiny cluster stroke clamp
         assert!(build_stitch_decal_svg(&[(i32::MIN, 0, false), (i32::MAX, 0, false)], 512, 48, 4).is_ok());
+        let tiny_svg = match build_stitch_decal_svg(&[(0, 0, false), (1, 1, false)], 512, 48, 4) {
+            Ok(s) => s,
+            Err(e) => panic!("expected tiny cluster svg: {e}"),
+        };
+        assert!(tiny_svg.contains("stroke=\"#B8860B\""));
+        assert!(parse_mcmat_json(r#"{"fabric_ref":"canvas","base_color_rgb":[10,20,30],"roughness":0.86foo}"#).is_err());
     }
 
     /// @outputs: 1

@@ -3,7 +3,7 @@
   "repository": "https://github.com/mangala1728/rust-bricks",
   "standard": "09-contract-boundary",
   "zero_dependencies": true,
-  "total_functions": 1256,
+  "total_functions": 1275,
   "modules": [
     {
       "module": "agent_quota_fallback",
@@ -4487,6 +4487,28 @@
       ]
     },
     {
+      "module": "js_dom_xss_scan",
+      "file": "src/js_dom_xss_scan.rs",
+      "functions_count": 3,
+      "functions": [
+        {
+          "name": "is_js_regex_start",
+          "signature": "pub fn is_js_regex_start(bytes: &[u8], idx: usize) -> bool",
+          "outputs": 2
+        },
+        {
+          "name": "strip_js_comments_and_quotes",
+          "signature": "pub fn strip_js_comments_and_quotes(js: &str) -> String",
+          "outputs": 1
+        },
+        {
+          "name": "find_dom_xss_sinks",
+          "signature": "pub fn find_dom_xss_sinks(js: &str) -> Vec<(usize, String)>",
+          "outputs": 1
+        }
+      ]
+    },
+    {
       "module": "json_repair",
       "file": "src/json_repair.rs",
       "functions_count": 7,
@@ -5202,6 +5224,33 @@
           "name": "adler32_pcm16_le",
           "signature": "pub fn adler32_pcm16_le(samples: &[i16]) -> u32",
           "outputs": 1
+        }
+      ]
+    },
+    {
+      "module": "path_guard",
+      "file": "src/path_guard.rs",
+      "functions_count": 4,
+      "functions": [
+        {
+          "name": "strip_trailing_path_markers",
+          "signature": "pub fn strip_trailing_path_markers(path: &Path) -> PathBuf",
+          "outputs": 1
+        },
+        {
+          "name": "has_parent_dir",
+          "signature": "pub fn has_parent_dir(path: &Path) -> bool",
+          "outputs": 2
+        },
+        {
+          "name": "reject_symlink_strict",
+          "signature": "pub fn reject_symlink_strict(path: &Path) -> Result<(), String>",
+          "outputs": 2
+        },
+        {
+          "name": "resolve_under_root",
+          "signature": "pub fn resolve_under_root(root: &Path, rel: &Path) -> Result<PathBuf, String>",
+          "outputs": 2
         }
       ]
     },
@@ -7155,6 +7204,48 @@
       ]
     },
     {
+      "module": "terminal_sanitize",
+      "file": "src/terminal_sanitize.rs",
+      "functions_count": 7,
+      "functions": [
+        {
+          "name": "strip_invisible_format_chars",
+          "signature": "pub fn strip_invisible_format_chars(s: &str) -> String",
+          "outputs": 1
+        },
+        {
+          "name": "normalize_display_key",
+          "signature": "pub fn normalize_display_key(name: &str) -> String",
+          "outputs": 1
+        },
+        {
+          "name": "is_unsafe_display_char",
+          "signature": "pub fn is_unsafe_display_char(ch: char) -> bool",
+          "outputs": 2
+        },
+        {
+          "name": "sanitize_reason_token",
+          "signature": "pub fn sanitize_reason_token(s: &str) -> String",
+          "outputs": 1
+        },
+        {
+          "name": "sanitize_md_cell",
+          "signature": "pub fn sanitize_md_cell(s: &str) -> String",
+          "outputs": 1
+        },
+        {
+          "name": "json_escape",
+          "signature": "pub fn json_escape(s: &str) -> String",
+          "outputs": 1
+        },
+        {
+          "name": "decode_strict_utf8",
+          "signature": "pub fn decode_strict_utf8(raw_bytes: &[u8], was_truncated: bool) -> Result<&str, &'static str>",
+          "outputs": 2
+        }
+      ]
+    },
+    {
       "module": "text_cleaner",
       "file": "src/text_cleaner.rs",
       "functions_count": 4,
@@ -7227,6 +7318,38 @@
           "name": "electrical_power_watts",
           "signature": "pub fn electrical_power_watts(voltage_v: f32, current_a: f32) -> f32",
           "outputs": 1
+        }
+      ]
+    },
+    {
+      "module": "token_policy",
+      "file": "src/token_policy.rs",
+      "functions_count": 5,
+      "functions": [
+        {
+          "name": "strip_invisibles_and_combining",
+          "signature": "pub fn strip_invisibles_and_combining(s: &str) -> String",
+          "outputs": 1
+        },
+        {
+          "name": "collapse_alnum_lower",
+          "signature": "pub fn collapse_alnum_lower(s: &str) -> String",
+          "outputs": 1
+        },
+        {
+          "name": "split_exempt_segments<'a>",
+          "signature": "pub fn split_exempt_segments<'a>(cleaned_lower: &'a str, exemptions: &[&str]) -> Vec<&'a str>",
+          "outputs": 2
+        },
+        {
+          "name": "match_policy_token",
+          "signature": "pub fn match_policy_token(collapsed_token: &str, exact_short: &[&str], substr_long: &[&str]) -> Option<String>",
+          "outputs": 2
+        },
+        {
+          "name": "scan_text_policy",
+          "signature": "pub fn scan_text_policy(text: &str, exemptions: &[&str], exact_short: &[&str], substr_long: &[&str]) -> Option<String>",
+          "outputs": 2
         }
       ]
     },

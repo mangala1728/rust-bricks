@@ -2,7 +2,7 @@
 
 [![Zero Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen.svg)](#)
 [![09 Contract Compliant](https://img.shields.io/badge/09--contract-100%25-blue.svg)](#)
-[![Pure Bricks](https://img.shields.io/badge/bricks-1,233_pure_functions-purple.svg)](#)
+[![Pure Bricks](https://img.shields.io/badge/bricks-1,255_pure_functions-purple.svg)](#)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#)
 
 > **「不求快開發，一切以狀態可窮舉、邊界可靜態驗證、出事 3 分鐘內定位為最高原則。」**  
@@ -132,6 +132,7 @@
 | [`env_sensor`](src/env_sensor.rs) | SHT3x 溫濕度 CRC8 校驗、Magnus-Tetens 露點溫度計算、美國/台灣 EPA PM2.5 AQI 換算 | 恆溫恆濕環境試驗箱、防凝露結霜控制、智慧家庭環境儀 |
 | [`thermal_pid`](src/thermal_pid.rs) | 抗積分飽和 PID 閉環控制器、10k NTC 阻值轉攝氏度、人眼對數視覺 PWM 映射、電功率計算 | 恆溫烙鐵/烘烤箱韌體、智能溫控濕度箱、LED 呼吸燈、電量監控 |
 | [`text_cleaner`](src/text_cleaner.rs) | UTF-8 邊界安全截斷、字詞邊界智能折行、CJK 字元計數 | 字幕視線居中 (RSVP)、翻譯文字流緩衝管理 |
+| [`terminal_sanitize`](src/terminal_sanitize.rs) | 終端 CSI/OSC 狀態機剝除、Bidi/Trojan-Source 防護、資料/Markdown 雙層解耦消毒（防雙重跳脫）、JSON `U+2028`/`U+2029` 跳脫、有界讀取嚴格 UTF-8 解碼 | `agy-kit skill-health`、`ratify-report`、`msa` 與所有 CLI/Markdown/JSON 輸出安全防護 |
 | [`json_repair`](src/json_repair.rs) | 大模型輸出 JSON 容錯修復（去 Markdown 圍欄、合併前導引號、自動補逗點、內部引號跳脫、尾逗點丟棄、溢出括號清理） | AI 代理結構化輸出解析、即時口譯 App、端側 LLM 輸出清洗 |
 | [`decision_systemone`](src/decision_systemone.rs) | System One 輕量決策模型 (Verdict: Allow/Block/Escalate)、微微秒風險評估、發票金額與統編確定性對齊、Modal 帳單快照解析與 $30 免費額度健康守衛 | AI 代理 Hook 防禦攔截、發票自動核銷對齊、雲端 Serverless GPU 帳單配額管理 |
 | [`four_corner_triage`](src/four_corner_triage.rs) | 四角／二角挑戰件自動化 3-Way+條件分流判決（Pass/RepairSystem/RecalibrateThreshold/SpecOrSampleInvalid/ConditionalFault）、樣本池互斥檢查、`1.2Δ` 盲測偏移與輪替／合成配額守衛 | 透明箱 v3 量具校準、公差邊界挑戰集管理、防止「測自己過關」與過擬合 |
