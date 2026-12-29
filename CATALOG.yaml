@@ -6,7 +6,7 @@ catalog_version: "1.0.0"
 repository: "https://github.com/mangala1728/rust-bricks"
 standard: "09-contract-boundary"
 zero_dependencies: true
-total_functions: 1275
+total_functions: 1282
 modules:
   - module: "agent_quota_fallback"
     file: "src/agent_quota_fallback.rs"
@@ -7160,6 +7160,36 @@ modules:
         domains:
           beat_index: "[0..31]"
           total_beats: "[1..32]"
+  - module: "video_camera_optics"
+    file: "src/video_camera_optics.rs"
+    functions_count: 4
+    architecture_map:
+    functions:
+      - name: "classify_bokeh_tier"
+        signature: "pub fn classify_bokeh_tier(aperture_f: f64) -> Result<&'static str, String>"
+        outputs: 1
+        domains:
+          aperture_f: "[1.0..32.0]"
+      - name: "classify_lens_role"
+        signature: "pub fn classify_lens_role(focal_mm: f64, sensor_width_mm: f64) -> Result<&'static str, String>"
+        outputs: 1
+        domains:
+          focal_mm: "[12.0..400.0]"
+          sensor_width_mm: "[12.0..70.0]"
+      - name: "format_shutter_label"
+        signature: "pub fn format_shutter_label(shutter_sec: f64) -> Result<String, String>"
+        outputs: 1
+        domains:
+          shutter_sec: "[1e-7..32768.0]"
+      - name: "compute_camera_optics"
+        signature: "pub fn compute_camera_optics("
+        outputs: 1
+        domains:
+          focal_mm: "[12.0..400.0]"
+          aperture_f: "[1.0..32.0]"
+          distance_m: "[0.3..100.0]"
+          sensor_width_mm: "[12.0..70.0]"
+          ev: "[-4.0..20.0]"
   - module: "video_character_feedback"
     file: "src/video_character_feedback.rs"
     functions_count: 5
@@ -7483,6 +7513,23 @@ modules:
           blind_mean_h: "[0.001..10.0]"
       - name: "scan_banned_abstract_tokens"
         signature: "pub fn scan_banned_abstract_tokens(text: &str) -> Vec<&'static str>"
+        outputs: 1
+  - module: "video_staging_geom"
+    file: "src/video_staging_geom.rs"
+    functions_count: 3
+    architecture_map:
+    functions:
+      - name: "ray_segment_hits_aabb"
+        signature: "pub fn ray_segment_hits_aabb("
+        outputs: 1
+      - name: "check_elevation_conflict"
+        signature: "pub fn check_elevation_conflict("
+        outputs: 1
+        domains:
+          xy_tol_m: "[1e-6..1000.0]"
+          min_clearance_m: "[1e-6..100.0]"
+      - name: "count_axis_side_flips"
+        signature: "pub fn count_axis_side_flips(prev_sides: &[i8], curr_sides: &[i8]) -> Result<usize, String>"
         outputs: 1
   - module: "vision_camera_calibration_pnp"
     file: "src/vision_camera_calibration_pnp.rs"
