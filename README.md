@@ -2,7 +2,7 @@
 
 [![Zero Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen.svg)](#)
 [![09 Contract Compliant](https://img.shields.io/badge/09--contract-100%25-blue.svg)](#)
-[![Pure Bricks](https://img.shields.io/badge/bricks-1,255_pure_functions-purple.svg)](#)
+[![Pure Bricks](https://img.shields.io/badge/bricks-1,282_pure_functions-purple.svg)](#)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#)
 
 > **「不求快開發，一切以狀態可窮舉、邊界可靜態驗證、出事 3 分鐘內定位為最高原則。」**  
@@ -30,6 +30,24 @@
 ---
 
 ## 二、模組方塊圖（Module Map）
+
+> 全庫現已收錄 **251 個模組、1,282 個零依賴純 Rust 函式**；完整機讀索引請見 [`CATALOG.json`](CATALOG.json) / [`CATALOG.yaml`](CATALOG.yaml)。
+
+### 2026-12 焦點新模組（影音導演・安全防線・治理量具）
+
+| 模組 | 函式數 | 核心職責與代表函式 |
+|---|---|---|
+| [`video_camera_optics`](src/video_camera_optics.rs) | 4 | 鏡頭光學焦距／光圈／景深／散景分級與快門換算（`compute_camera_optics`, `classify_bokeh_tier`, `classify_lens_role`, `format_shutter_label`） |
+| [`video_staging_geom`](src/video_staging_geom.rs) | 3 | 3D 分鏡調度幾何檢查：AABB 射線遮擋、高程衝突、180° 越軸計數（`ray_segment_hits_aabb`, `check_elevation_conflict`, `count_axis_side_flips`） |
+| [`video_character_feedback`](src/video_character_feedback.rs) | 5 | 角色聖經（Character Bible）回饋歸類、升格判定與 Few-shot 提示詞注入（`classify_feedback_promotion`, `merge_prompt_with_bible`） |
+| [`video_motion_qc`](src/video_motion_qc.rs) | 15 | 真 24fps 動態品質、非剛體運動評分、長停格比、五大停格豁免政策、節奏強弱秒與響度規格檢測（`analyze_frame_motion_series`, `analyze_tempo_frames`, `validate_hold_waiver_policy`） |
+| [`video_pipeline_graph`](src/video_pipeline_graph.rs) | 10 | 影音管線載入器偵測、影格數/片名規範、FFprobe fps 解析與前置資源預算評估（`detect_loader_kind`, `action_resource_budget`, `evaluate_action_preflight`） |
+| [`path_guard`](src/path_guard.rs) | 4 | Track 3 MSA 嚴格路徑防穿越與 symlink 拒收（`strip_trailing_path_markers`, `has_parent_dir`, `reject_symlink_strict`, `resolve_under_root`） |
+| [`token_policy`](src/token_policy.rs) | 5 | Track 3 MSA 隱形字元剝離、豁免區段切割與禁用詞政策掃描（`strip_invisibles_and_combining`, `collapse_alnum_lower`, `scan_text_policy`） |
+| [`js_dom_xss_scan`](src/js_dom_xss_scan.rs) | 3 | JS/HTML DOM XSS 危險匯流排靜態掃描核心（`is_js_regex_start`, `strip_js_comments_and_quotes`, `find_dom_xss_sinks`） |
+| [`terminal_sanitize`](src/terminal_sanitize.rs) | 7 | 終端控制字元／Bidi 格式字元淨化、Markdown 儲存格跳脫與嚴格 UTF-8 解碼（`strip_invisible_format_chars`, `sanitize_md_cell`, `decode_strict_utf8`） |
+
+### 既有領域模組摘要
 
 | 模組 | 職責 | 典型應用場景 |
 |---|---|---|

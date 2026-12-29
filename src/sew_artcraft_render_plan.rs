@@ -163,6 +163,18 @@ fn is_balanced_json_object(json_text: &str) -> bool {
     !in_str && obj_d == 0 && arr_d == 0
 }
 
+/// Updates `{}`/`[]` depth counters for a single non-quote JSON byte.
+/// @outputs: 1
+fn step_plain_json_brace(b: u8, obj_d: &mut i32, arr_d: &mut i32) {
+    match b {
+        b'{' => *obj_d += 1,
+        b'}' => *obj_d -= 1,
+        b'[' => *arr_d += 1,
+        b']' => *arr_d -= 1,
+        _ => {}
+    }
+}
+
 /// Finds the value slice following a top-level `"key":` inside `obj_slice` (`obj_depth == 1 && arr_depth == 0`).
 /// @outputs: 2
 fn find_top_level_field_tail<'a>(obj_slice: &'a str, key: &str) -> Option<&'a str> {
@@ -171,7 +183,7 @@ fn find_top_level_field_tail<'a>(obj_slice: &'a str, key: &str) -> Option<&'a st
     while i < bytes.len() {
         let b = bytes[i];
         if b != b'"' {
-            if b == b'{' { obj_d += 1; } else if b == b'}' { obj_d -= 1; } else if b == b'[' { arr_d += 1; } else if b == b']' { arr_d -= 1; }
+            step_plain_json_brace(b, &mut obj_d, &mut arr_d);
             i += 1;
             continue;
         }
@@ -493,6 +505,7 @@ mod tests {
         assert!(build_stitch_decal_svg(&[(i32::MIN, 0, false), (i32::MAX, 0, false)], 512, 48, 4).is_ok());
         let tiny_svg = match build_stitch_decal_svg(&[(0, 0, false), (1, 1, false)], 512, 48, 4) {
             Ok(s) => s,
+            // @safety-proof: unit test fail-fast on unexpected Err
             Err(e) => panic!("expected tiny cluster svg: {e}"),
         };
         assert!(tiny_svg.contains("stroke=\"#B8860B\""));

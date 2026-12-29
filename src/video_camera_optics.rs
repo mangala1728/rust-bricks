@@ -118,6 +118,47 @@ pub fn format_shutter_label(shutter_sec: f64) -> Result<String, String> {
     Ok(format!("{shutter_sec:.1}s"))
 }
 
+/// Computes hyperfocal distance and DoF near/far bounds in meters.
+/// @outputs: 1
+/// @domain: focal_mm [12.0..400.0]
+/// @domain: aperture_f [1.0..32.0]
+/// @domain: distance_mm [300.0..100000.0]
+/// @domain: coc_mm [0.001..1.0]
+fn compute_dof_bounds(
+    focal_mm: f64,
+    aperture_f: f64,
+    distance_mm: f64,
+    coc_mm: f64,
+) -> Result<(f64, f64, Option<f64>), String> {
+    require_in_range("focal_mm", focal_mm, MIN_FOCAL_MM, MAX_FOCAL_MM)?;
+    require_in_range("aperture_f", aperture_f, MIN_APERTURE_F, MAX_APERTURE_F)?;
+    require_in_range(
+        "distance_mm",
+        distance_mm,
+        MIN_DISTANCE_M * 1000.0,
+        MAX_DISTANCE_M * 1000.0,
+    )?;
+    require_in_range("coc_mm", coc_mm, 0.001, 1.0)?;
+
+    let h_minus_f_mm = (focal_mm * focal_mm) / (aperture_f * coc_mm);
+    let hyperfocal_mm = h_minus_f_mm + focal_mm;
+    let near_denom = h_minus_f_mm + (distance_mm - focal_mm);
+    if near_denom <= 0.0 || !near_denom.is_finite() {
+        return Err("Invalid DoF near denominator".to_string());
+    }
+    let dof_near_m = (h_minus_f_mm * distance_mm / near_denom) / 1000.0;
+    let far_denom = h_minus_f_mm - (distance_mm - focal_mm);
+    let dof_far_m = if distance_mm >= hyperfocal_mm
+        || far_denom <= hyperfocal_mm * 1e-12
+        || !far_denom.is_finite()
+    {
+        None
+    } else {
+        Some((h_minus_f_mm * distance_mm / far_denom) / 1000.0)
+    };
+    Ok((hyperfocal_mm / 1000.0, dof_near_m, dof_far_m))
+}
+
 /// Computes FOV, hyperfocal distance, DoF near/far bounds, EV shutter speed, bokeh tier, and lens role.
 /// @outputs: 1
 /// @domain: focal_mm [12.0..400.0]
@@ -135,54 +176,27 @@ pub fn compute_camera_optics(
     require_in_range("focal_mm", focal_mm, MIN_FOCAL_MM, MAX_FOCAL_MM)?;
     require_in_range("aperture_f", aperture_f, MIN_APERTURE_F, MAX_APERTURE_F)?;
     require_in_range("distance_m", distance_m, MIN_DISTANCE_M, MAX_DISTANCE_M)?;
-    require_in_range(
-        "sensor_width_mm",
-        sensor_width_mm,
-        MIN_SENSOR_WIDTH_MM,
-        MAX_SENSOR_WIDTH_MM,
-    )?;
+    require_in_range("sensor_width_mm", sensor_width_mm, MIN_SENSOR_WIDTH_MM, MAX_SENSOR_WIDTH_MM)?;
     require_in_range("ev", ev, MIN_EV, MAX_EV)?;
 
     let distance_mm = distance_m * 1000.0;
     if distance_mm <= focal_mm {
-        return Err(format!(
-            "distance_m={distance_m} must exceed focal length ({focal_mm}mm)"
-        ));
+        return Err(format!("distance_m={distance_m} must exceed focal length ({focal_mm}mm)"));
     }
 
     let sensor_height_mm = sensor_width_mm * ASPECT_HEIGHT_RATIO;
-    let sensor_diag_mm = sensor_width_mm.hypot(sensor_height_mm);
-    let coc_mm = sensor_diag_mm / ZEISS_COC_DIVISOR;
-
+    let coc_mm = sensor_width_mm.hypot(sensor_height_mm) / ZEISS_COC_DIVISOR;
     let hfov_deg = 2.0 * (sensor_width_mm / (2.0 * focal_mm)).atan().to_degrees();
     let vfov_deg = 2.0 * (sensor_height_mm / (2.0 * focal_mm)).atan().to_degrees();
-
-    let h_minus_f_mm = (focal_mm * focal_mm) / (aperture_f * coc_mm);
-    let hyperfocal_mm = h_minus_f_mm + focal_mm;
-    let near_denom = h_minus_f_mm + (distance_mm - focal_mm);
-    if near_denom <= 0.0 || !near_denom.is_finite() {
-        return Err("Invalid DoF near denominator".to_string());
-    }
-    let dof_near_m = (h_minus_f_mm * distance_mm / near_denom) / 1000.0;
-    let dof_far_m = if distance_mm >= hyperfocal_mm {
-        None
-    } else {
-        let far_denom = h_minus_f_mm - (distance_mm - focal_mm);
-        if far_denom <= hyperfocal_mm * 1e-12 || !far_denom.is_finite() {
-            None
-        } else {
-            Some((h_minus_f_mm * distance_mm / far_denom) / 1000.0)
-        }
-    };
-
+    let (hyperfocal_m, dof_near_m, dof_far_m) =
+        compute_dof_bounds(focal_mm, aperture_f, distance_mm, coc_mm)?;
     let shutter_sec = (aperture_f * aperture_f) / 2.0_f64.powf(ev);
-    let hyperfocal_m = hyperfocal_mm / 1000.0;
-    if !hfov_deg.is_finite()
-        || !vfov_deg.is_finite()
-        || !hyperfocal_m.is_finite()
-        || !dof_near_m.is_finite()
-        || !shutter_sec.is_finite()
-    {
+    let all_finite = hfov_deg.is_finite()
+        && vfov_deg.is_finite()
+        && hyperfocal_m.is_finite()
+        && dof_near_m.is_finite()
+        && shutter_sec.is_finite();
+    if !all_finite {
         return Err("Computed optics produced non-finite value".to_string());
     }
 

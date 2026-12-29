@@ -562,6 +562,43 @@ pub fn extract_inspect_and_strongest(
 /// @outputs: 1
 /// @domain: n_frames [3..2400]
 /// @domain: fps [1.0..240.0]
+/// @domain: body_sec [0.1..2400.0]
+fn collect_tempo_samples(
+    buf: &[u8],
+    n_frames: usize,
+    fps: f64,
+    body_sec: f64,
+) -> Result<Vec<(f64, usize, usize, f64, f64, f64)>, String> {
+    if !fps.is_finite() || !(MIN_FPS..=MAX_FPS).contains(&fps) {
+        return Err(format!("fps out of domain [{MIN_FPS}..{MAX_FPS}]: {fps}"));
+    }
+    if !body_sec.is_finite() || !(0.1..=2400.0).contains(&body_sec) {
+        return Err(format!("body_sec out of domain [0.1..2400.0]: {body_sec}"));
+    }
+    if !(3..=MAX_FRAMES).contains(&n_frames) || buf.len() < n_frames * TEMPO_GRAY_BYTES {
+        return Err(format!("Insufficient decoded frame buffer: n_frames={n_frames}"));
+    }
+    let mut samples: Vec<(f64, usize, usize, f64, f64, f64)> = Vec::new();
+    let mut step_k = 2_usize;
+    while samples.len() < TEMPO_MAX_SAMPLES {
+        let t = step_k as f64 * 0.1;
+        if t > body_sec + 1e-6 {
+            break;
+        }
+        let cur_idx = ((t * fps).round() as usize).min(n_frames - 1);
+        let prev_idx = (((t - 0.2).max(0.0) * fps).round() as usize).min(cur_idx.saturating_sub(1));
+        let prev = &buf[prev_idx * TEMPO_GRAY_BYTES..(prev_idx + 1) * TEMPO_GRAY_BYTES];
+        let cur = &buf[cur_idx * TEMPO_GRAY_BYTES..(cur_idx + 1) * TEMPO_GRAY_BYTES];
+        let (area, center, outer) = measure_center_outer_diff(prev, cur)?;
+        samples.push((t, prev_idx, cur_idx, area, center, outer));
+        step_k += 1;
+    }
+    Ok(samples)
+}
+
+/// @outputs: 1
+/// @domain: n_frames [3..2400]
+/// @domain: fps [1.0..240.0]
 /// @domain: tail_sec [0.0..10.0]
 /// @domain: window_sec [0.4..5.0]
 pub fn analyze_tempo_frames(
@@ -586,21 +623,7 @@ pub fn analyze_tempo_frames(
     let dur = n_frames as f64 / fps;
     let eff_tail = if dur > tail_sec + 0.5 { tail_sec } else { 0.0 };
     let body_sec = (dur - eff_tail).max(0.2);
-    let mut samples: Vec<(f64, usize, usize, f64, f64, f64)> = Vec::new();
-    let mut step_k = 2_usize;
-    while samples.len() < TEMPO_MAX_SAMPLES {
-        let t = step_k as f64 * 0.1;
-        if t > body_sec + 1e-6 {
-            break;
-        }
-        let cur_idx = ((t * fps).round() as usize).min(n_frames - 1);
-        let prev_idx = (((t - 0.2).max(0.0) * fps).round() as usize).min(cur_idx.saturating_sub(1));
-        let prev = &buf[prev_idx * TEMPO_GRAY_BYTES..(prev_idx + 1) * TEMPO_GRAY_BYTES];
-        let cur = &buf[cur_idx * TEMPO_GRAY_BYTES..(cur_idx + 1) * TEMPO_GRAY_BYTES];
-        let (area, center, outer) = measure_center_outer_diff(prev, cur)?;
-        samples.push((t, prev_idx, cur_idx, area, center, outer));
-        step_k += 1;
-    }
+    let samples = collect_tempo_samples(buf, n_frames, fps, body_sec)?;
     if samples.is_empty() {
         return Err("No 100ms tempo samples generated".to_string());
     }
@@ -634,16 +657,19 @@ mod tests {
     #[test]
     fn test_motion_series_and_ken_burns() {
         let mads = [2.5, 2.2, 0.0, 0.0, 0.0, 2.1, 2.4];
+        // @safety-proof: unit test fail-fast on golden valid input
         let st = analyze_frame_motion_series(&mads, 24.0, 0.25).expect("valid");
         assert!(st.frozen_ratio > 0.40);
         assert_eq!(st.frozen_segments.len(), 1);
         let dx = [2.0_f64; 16];
         let dy = [1.0_f64; 16];
+        // @safety-proof: unit test fail-fast on golden valid input
         let nr = compute_non_rigid_motion_score(&dx, &dy).expect("rigid");
         assert!(nr.is_ken_burns_suspect);
         let mut dx2 = [0.0_f64; 16];
         dx2[5] = 4.0;
         dx2[10] = -4.0;
+        // @safety-proof: unit test fail-fast on golden valid input
         let nr2 = compute_non_rigid_motion_score(&dx2, &dy).expect("non-rigid");
         assert!(!nr2.is_ken_burns_suspect);
     }
@@ -660,13 +686,17 @@ mod tests {
         assert!(evaluate_shot_cadence("action", 9.0).is_err());
         assert!(evaluate_loudness_spec(-14.1, -1.5).is_ok());
         assert!(evaluate_loudness_spec(-9.0, -0.2).is_err());
+        // @safety-proof: unit test fail-fast on golden valid input
         let bad = lint_kinetic_prompt("masterpiece wallpaper portrait of bird", "action").expect("lint");
         assert!(bad.len() >= 3);
+        // @safety-proof: unit test fail-fast on golden valid input
         let good = lint_kinetic_prompt("whip-pan close-up, vulture dives, parrot glances up, feathers burst, dust motes float", "action").expect("lint");
         assert!(good.is_empty());
+        // @safety-proof: unit test fail-fast on golden valid input
         let lit = genre_ruler_spec("literary_drama").expect("literary");
         assert!(!lit.allowed_intents.contains(&"IMPACT_HITSTOP"));
         assert!((lit.max_shot_sec - 7.0).abs() < 1e-6);
+        // @safety-proof: unit test fail-fast on golden valid input
         let lfr = compute_long_freeze_ratio(&[(0.0, 0.042), (0.1, 0.142), (1.0, 2.0)], 4.0, 0.25).expect("lfr");
         assert!((lfr - 0.25).abs() < 1e-6);
     }
@@ -690,12 +720,14 @@ mod tests {
         let n_frames = 45_usize;
         let mut active = vec![0_u8; n_frames * TEMPO_GRAY_BYTES];
         fill_odd_rect(&mut active, n_frames, 45, 115, 25, 65, 200);
+        // @safety-proof: unit test fail-fast on golden valid input
         let r_active = analyze_tempo_frames(&active, n_frames, 15.0, 0.0, 1.0).expect("active");
         assert!(r_active.quiet_runs.is_empty());
         assert!(r_active.median_center > 0.05);
 
         let mut lull = vec![0_u8; n_frames * TEMPO_GRAY_BYTES];
         fill_odd_rect(&mut lull, n_frames, 0, 10, 0, 10, 200);
+        // @safety-proof: unit test fail-fast on golden valid input
         let r_lull = analyze_tempo_frames(&lull, n_frames, 15.0, 0.0, 1.0).expect("lull");
         assert!(!r_lull.quiet_runs.is_empty());
         assert!(r_lull.median_center < 0.01);
