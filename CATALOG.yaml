@@ -6,7 +6,7 @@ catalog_version: "1.0.0"
 repository: "https://github.com/mangala1728/rust-bricks"
 standard: "09-contract-boundary"
 zero_dependencies: true
-total_functions: 1282
+total_functions: 1290
 modules:
   - module: "agent_quota_fallback"
     file: "src/agent_quota_fallback.rs"
@@ -7449,6 +7449,70 @@ modules:
       - name: "parse_evidence_rel_path"
         signature: "pub fn parse_evidence_rel_path(url_path: &str) -> Option<(&str, &str)>"
         outputs: 1
+  - module: "video_phase10_math"
+    file: "src/video_phase10_math.rs"
+    functions_count: 8
+    architecture_map:
+      - "- Role: core/video_phase10_math — Phase 10 pure math bricks (optical band classification, overflow-free pixel warmth, cut-mask windowing, cut debouncing, ROI validation, hotspot expansion, crosscut pairing) with Kani 0.68.0 exhaustive bidirectional verification harnesses."
+      - "- Inputs: Finite IEEE-754 f64 optical/temporal/ROI scalars, u8 RGB triples, usize indices, and bounded cut timestamp slices (len <= 10_000)."
+      - "- Outputs: Validated bounds booleans, static classification labels, i8 warmth tags, clamped index/time pairs, debounced cut vectors, and ROI rectangles."
+      - "- Invariants: #![forbid(unsafe_code)] crate invariant, 0 external deps, 0 unwrap/expect/panic/static mut/recursion, nesting <= 2, every function <= 60 lines."
+      - "- Known Non-Goals: Shot 4 keeps `+ 1e-6` edge slack for `review_core.rs` parity; Shot 7 allows IEEE-754 `-0.0` (compares equal to `0.0`) for Rust parity."
+    functions:
+      - name: "p10_validate_optical_bounds"
+        signature: "pub fn p10_validate_optical_bounds(lsl: f64, usl: f64, max_bound: f64) -> bool"
+        outputs: 2
+        domains:
+          lsl: "[0.0..2e6]"
+          usl: "[0.0..2e6]"
+          max_bound: "[0.001..2e6]"
+      - name: "p10_classify_optical_metric"
+        signature: "pub fn p10_classify_optical_metric("
+        outputs: 4
+        domains:
+          val: "[0.0..2e6]"
+          lsl: "[0.0..2e6]"
+          usl: "[0.0..2e6]"
+          max_bound: "[0.001..2e6]"
+      - name: "p10_classify_pixel_warmth"
+        signature: "pub fn p10_classify_pixel_warmth(r: u8, g: u8, b: u8) -> i8"
+        outputs: 3
+        domains:
+          r: "[0..255]"
+          g: "[0..255]"
+          b: "[0..255]"
+      - name: "p10_clamp_cut_mask_window"
+        signature: "pub fn p10_clamp_cut_mask_window(t_sec: f64, fps: f64, n_mads: usize) -> Option<(usize, usize)>"
+        outputs: 2
+        domains:
+          t_sec: "[0.0..1e308]"
+          fps: "[1.0..240.0]"
+          n_mads: "[1..18446744073709551615]"
+      - name: "p10_debounce_cuts_sorted"
+        signature: "pub fn p10_debounce_cuts_sorted(raw_ts: &[f64], dur: f64, debounce_sec: f64) -> Vec<f64>"
+        outputs: 2
+        domains:
+          dur: "[0.0..86400.0]"
+          debounce_sec: "[0.05..2.0]"
+      - name: "p10_validate_roi_bounds"
+        signature: "pub fn p10_validate_roi_bounds(x: f64, y: f64, w: f64, h: f64) -> bool"
+        outputs: 2
+        domains:
+          x: "[0.0..0.95]"
+          y: "[0.0..0.95]"
+          w: "[0.05..1.0]"
+          h: "[0.05..1.0]"
+      - name: "p10_expand_hotspot_cell"
+        signature: "pub fn p10_expand_hotspot_cell(cell_idx: usize) -> Option<[f64; 4]>"
+        outputs: 17
+        domains:
+          cell_idx: "[0..15]"
+      - name: "p10_select_crosscut_pair"
+        signature: "pub fn p10_select_crosscut_pair(t_cut: f64, dur: f64) -> Option<(f64, f64)>"
+        outputs: 2
+        domains:
+          t_cut: "[0.0..86400.0]"
+          dur: "[0.0..86400.0]"
   - module: "video_pipeline_graph"
     file: "src/video_pipeline_graph.rs"
     functions_count: 10
@@ -7527,7 +7591,7 @@ modules:
         outputs: 1
         domains:
           xy_tol_m: "[1e-6..1000.0]"
-          min_clearance_m: "[1e-6..100.0]"
+          min_clearance_m: "[0.15..100.0]"
       - name: "count_axis_side_flips"
         signature: "pub fn count_axis_side_flips(prev_sides: &[i8], curr_sides: &[i8]) -> Result<usize, String>"
         outputs: 1

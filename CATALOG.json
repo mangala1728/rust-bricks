@@ -3,7 +3,7 @@
   "repository": "https://github.com/mangala1728/rust-bricks",
   "standard": "09-contract-boundary",
   "zero_dependencies": true,
-  "total_functions": 1282,
+  "total_functions": 1290,
   "modules": [
     {
       "module": "agent_quota_fallback",
@@ -7759,6 +7759,53 @@
           "name": "parse_evidence_rel_path",
           "signature": "pub fn parse_evidence_rel_path(url_path: &str) -> Option<(&str, &str)>",
           "outputs": 1
+        }
+      ]
+    },
+    {
+      "module": "video_phase10_math",
+      "file": "src/video_phase10_math.rs",
+      "functions_count": 8,
+      "functions": [
+        {
+          "name": "p10_validate_optical_bounds",
+          "signature": "pub fn p10_validate_optical_bounds(lsl: f64, usl: f64, max_bound: f64) -> bool",
+          "outputs": 2
+        },
+        {
+          "name": "p10_classify_optical_metric",
+          "signature": "pub fn p10_classify_optical_metric(",
+          "outputs": 4
+        },
+        {
+          "name": "p10_classify_pixel_warmth",
+          "signature": "pub fn p10_classify_pixel_warmth(r: u8, g: u8, b: u8) -> i8",
+          "outputs": 3
+        },
+        {
+          "name": "p10_clamp_cut_mask_window",
+          "signature": "pub fn p10_clamp_cut_mask_window(t_sec: f64, fps: f64, n_mads: usize) -> Option<(usize, usize)>",
+          "outputs": 2
+        },
+        {
+          "name": "p10_debounce_cuts_sorted",
+          "signature": "pub fn p10_debounce_cuts_sorted(raw_ts: &[f64], dur: f64, debounce_sec: f64) -> Vec<f64>",
+          "outputs": 2
+        },
+        {
+          "name": "p10_validate_roi_bounds",
+          "signature": "pub fn p10_validate_roi_bounds(x: f64, y: f64, w: f64, h: f64) -> bool",
+          "outputs": 2
+        },
+        {
+          "name": "p10_expand_hotspot_cell",
+          "signature": "pub fn p10_expand_hotspot_cell(cell_idx: usize) -> Option<[f64; 4]>",
+          "outputs": 17
+        },
+        {
+          "name": "p10_select_crosscut_pair",
+          "signature": "pub fn p10_select_crosscut_pair(t_cut: f64, dur: f64) -> Option<(f64, f64)>",
+          "outputs": 2
         }
       ]
     },

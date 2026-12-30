@@ -252,6 +252,7 @@ pub mod video_msa_runner;
 pub mod video_mvp_ladder;
 pub mod video_optical_cpk;
 pub mod video_p05_blackboard;
+pub mod video_phase10_math;
 pub mod video_pipeline_graph;
 pub mod video_roundtrip_dtw;
 pub mod video_staging_geom;
