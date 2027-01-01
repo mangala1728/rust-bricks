@@ -1,6 +1,6 @@
 {
   "schema": "agy-arbitration-receipt-v1",
-  "model": "kev-4b",
+  "model": "gemini:gemini-3.8-flash",
   "verdict": "PASS",
-  "diff_sha256": "bbffd95109d14f0a6d937384bc4cd36803088942336314c849d0713ce3caecb9"
+  "diff_sha256": "8c0d4c9456790fa7eddf6119a1f87a42697612cc029033b14797522c8e759167"
 }

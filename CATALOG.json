@@ -3,7 +3,7 @@
   "repository": "https://github.com/mangala1728/rust-bricks",
   "standard": "09-contract-boundary",
   "zero_dependencies": true,
-  "total_functions": 1290,
+  "total_functions": 1291,
   "modules": [
     {
       "module": "agent_quota_fallback",
@@ -3884,6 +3884,18 @@
         {
           "name": "run_msa_mutation_selftest",
           "signature": "pub fn run_msa_mutation_selftest() -> bool",
+          "outputs": 2
+        }
+      ]
+    },
+    {
+      "module": "gate_mutant_kill_bp",
+      "file": "src/gate_mutant_kill_bp.rs",
+      "functions_count": 1,
+      "functions": [
+        {
+          "name": "mutant_kill_bp",
+          "signature": "pub fn mutant_kill_bp(killed: u32, total: u32) -> Option<u32>",
           "outputs": 2
         }
       ]

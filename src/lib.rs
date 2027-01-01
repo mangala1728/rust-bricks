@@ -133,6 +133,7 @@ pub mod gate_anti_hardcode;
 pub mod gate_legacy_policy;
 pub mod gate_log_lifecycle;
 pub mod gate_msa_verdict;
+pub mod gate_mutant_kill_bp;
 pub mod gate_text_audit;
 pub mod geo_collision;
 pub mod geo_convex_hull_2d;

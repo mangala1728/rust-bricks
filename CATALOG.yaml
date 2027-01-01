@@ -6,7 +6,7 @@ catalog_version: "1.0.0"
 repository: "https://github.com/mangala1728/rust-bricks"
 standard: "09-contract-boundary"
 zero_dependencies: true
-total_functions: 1290
+total_functions: 1291
 modules:
   - module: "agent_quota_fallback"
     file: "src/agent_quota_fallback.rs"
@@ -3675,6 +3675,21 @@ modules:
       - name: "run_msa_mutation_selftest"
         signature: "pub fn run_msa_mutation_selftest() -> bool"
         outputs: 2
+  - module: "gate_mutant_kill_bp"
+    file: "src/gate_mutant_kill_bp.rs"
+    functions_count: 1
+    architecture_map:
+      - "Role: mutant kill rate in basis points, floor division, integer only"
+      - "Inputs: killed: u32, total: u32"
+      - "Outputs: Option<u32> basis points in [0..10000]"
+      - "Invariants: 0 external dependencies, no floats, no recursion, no static mut"
+    functions:
+      - name: "mutant_kill_bp"
+        signature: "pub fn mutant_kill_bp(killed: u32, total: u32) -> Option<u32>"
+        outputs: 2
+        domains:
+          killed: "[0..1000000]"
+          total: "[1..1000000]"
   - module: "gate_text_audit"
     file: "src/gate_text_audit.rs"
     functions_count: 5
