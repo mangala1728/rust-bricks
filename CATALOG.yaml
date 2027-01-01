@@ -6,7 +6,7 @@ catalog_version: "1.0.0"
 repository: "https://github.com/mangala1728/rust-bricks"
 standard: "09-contract-boundary"
 zero_dependencies: true
-total_functions: 1290
+total_functions: 1291
 modules:
   - module: "agent_quota_fallback"
     file: "src/agent_quota_fallback.rs"
@@ -3574,6 +3574,20 @@ modules:
       - name: "run_anti_hardcode_calibration"
         signature: "pub fn run_anti_hardcode_calibration() -> (bool, usize, usize, usize, usize)"
         outputs: 2
+  - module: "gate_golden_eol_fnv32"
+    file: "src/gate_golden_eol_fnv32.rs"
+    functions_count: 1
+    architecture_map:
+      - "Role: FNV-1a 32 hash over EOL-normalized bytes (CRLF and lone CR become LF)"
+      - "Inputs: data: &[u8]"
+      - "Outputs: u32 FNV-1a hash (offset 2166136261, prime 16777619)"
+      - "Invariants: 0 external dependencies, no floats, no recursion, no static mut"
+    functions:
+      - name: "golden_eol_fnv32"
+        signature: "pub fn golden_eol_fnv32(data: &[u8]) -> u32"
+        outputs: 1
+        domains:
+          data length: "[0..1048576]"
   - module: "gate_legacy_policy"
     file: "src/gate_legacy_policy.rs"
     functions_count: 7

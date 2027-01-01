@@ -130,6 +130,7 @@ pub mod four_corner_triage;
 pub mod fpy_recorder_core;
 pub mod gate_acceptance;
 pub mod gate_anti_hardcode;
+pub mod gate_golden_eol_fnv32;
 pub mod gate_legacy_policy;
 pub mod gate_log_lifecycle;
 pub mod gate_msa_verdict;
