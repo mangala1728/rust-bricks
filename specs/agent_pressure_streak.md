@@ -31,7 +31,7 @@ pub fn pressure_streak_level(streak: u32, limit: u32) -> Option<u32>;
 - 非法邊界：limit=0、任一參數 1000001 回傳 `None`；上限整數點 streak=limit=1000000 凍結。
 
 ## 5. 機器可驗證的黃金向量（```golden 區塊）
-預期值手算：limit=5，警告區為 streak ∈ {3,4}（streak+2>=5 且 streak<5）；streak=2 時 2+2=4<5 正常。
+預期值手算：limit=5，警告區為 streak ∈ {3,4}（streak+2>=5 且 streak<5）；streak=2 時 2+2=4<5 正常。limit=3、streak=0 時 0+2=2<3，正常 Some(0)（2026-12-28 巡邏修正：原稿誤寫 Some(1)，農夫三輪皆算對、規格錯，見 issue #19）。
 
 ```golden
 pressure_streak_level(0, 5) == Some(0)
@@ -43,7 +43,7 @@ pressure_streak_level(6, 5) == Some(2)
 pressure_streak_level(0, 1) == Some(1)
 pressure_streak_level(1, 1) == Some(2)
 pressure_streak_level(0, 2) == Some(1)
-pressure_streak_level(0, 3) == Some(1)
+pressure_streak_level(0, 3) == Some(0)
 pressure_streak_level(0, 4) == Some(0)
 pressure_streak_level(1000000, 1000000) == Some(2)
 pressure_streak_level(0, 0).is_none()
