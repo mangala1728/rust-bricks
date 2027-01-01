@@ -6,6 +6,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod agent_pressure_streak;
 pub mod agent_quota_fallback;
 pub mod agent_terminal;
 pub mod ai_autograd_train;

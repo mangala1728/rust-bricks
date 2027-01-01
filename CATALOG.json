@@ -3,8 +3,20 @@
   "repository": "https://github.com/mangala1728/rust-bricks",
   "standard": "09-contract-boundary",
   "zero_dependencies": true,
-  "total_functions": 1290,
+  "total_functions": 1291,
   "modules": [
+    {
+      "module": "agent_pressure_streak",
+      "file": "src/agent_pressure_streak.rs",
+      "functions_count": 1,
+      "functions": [
+        {
+          "name": "pressure_streak_level",
+          "signature": "pub fn pressure_streak_level(streak: u32, limit: u32) -> Option<u32>",
+          "outputs": 3
+        }
+      ]
+    },
     {
       "module": "agent_quota_fallback",
       "file": "src/agent_quota_fallback.rs",

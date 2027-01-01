@@ -6,8 +6,23 @@ catalog_version: "1.0.0"
 repository: "https://github.com/mangala1728/rust-bricks"
 standard: "09-contract-boundary"
 zero_dependencies: true
-total_functions: 1290
+total_functions: 1291
 modules:
+  - module: "agent_pressure_streak"
+    file: "src/agent_pressure_streak.rs"
+    functions_count: 1
+    architecture_map:
+      - "Role: classify consecutive-failure streak against freeze limit"
+      - "Inputs: streak: u32, limit: u32"
+      - "Outputs: Option<u32> 0=ok, 1=warn (within 2 of limit), 2=frozen"
+      - "Invariants: 0 external dependencies, no floats, no recursion, no static mut"
+    functions:
+      - name: "pressure_streak_level"
+        signature: "pub fn pressure_streak_level(streak: u32, limit: u32) -> Option<u32>"
+        outputs: 3
+        domains:
+          streak: "[0..1000000]"
+          limit: "[1..1000000]"
   - module: "agent_quota_fallback"
     file: "src/agent_quota_fallback.rs"
     functions_count: 4
